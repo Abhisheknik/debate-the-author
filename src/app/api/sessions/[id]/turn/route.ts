@@ -53,7 +53,7 @@ export async function POST(
           detail: "Sample voice answer used",
         });
       } else if (audioFile && audioFile instanceof File && audioFile.size > 0) {
-        if (hasSarvamApiKey()) {
+        if (hasSarvamApiKey("stt")) {
           try {
             const arrayBuffer = await audioFile.arrayBuffer();
             const buffer = Buffer.from(arrayBuffer);
@@ -133,7 +133,7 @@ export async function POST(
       const nextTurnNumber = turnNumber + 1;
       let replyText = "";
 
-      if (hasSarvamApiKey()) {
+      if (hasSarvamApiKey("llm")) {
         try {
           const prompt = buildFollowUpPrompt({
             bookTitle: session.bookTitle,
@@ -147,14 +147,14 @@ export async function POST(
           });
           const llmRes = await completeWithSarvam105B({
             systemPrompt: prompt,
-            maxTokens: 240,
+            maxTokens: 280,
             temperature: 0.6,
           });
           replyText = llmRes.text;
-          traces.push(llmRes.trace);
           if (!replyText) {
             throw new Error("Empty follow-up from Sarvam 105B");
           }
+          traces.push(llmRes.trace);
         } catch (err) {
           session.usedFallback = true;
           replyText = buildFallbackFollowUp({
@@ -195,6 +195,7 @@ export async function POST(
         language: session.language,
         persona: session.persona,
       });
+      if (ttsRes.trace.mode === "fallback") session.usedFallback = true;
       traces.push(ttsRes.trace);
 
       aiTurn = {

@@ -9,22 +9,52 @@ import {
   type SupportedLanguage,
 } from "./types";
 
-let singletonClient: SarvamAIClient | null = null;
+export type SarvamProduct = "doc_ai" | "stt" | "llm" | "tts";
 
-export function hasSarvamApiKey(): boolean {
-  const key = process.env.SARVAM_API_KEY?.trim();
-  return Boolean(key && key.length > 8 && key !== "your_indus_api_key_here");
+const PRODUCT_ENV_VARS: Record<SarvamProduct, string> = {
+  doc_ai: "SARVAM_DOC_AI_API_KEY",
+  stt: "SARVAM_STT_API_KEY",
+  llm: "SARVAM_LLM_API_KEY",
+  tts: "SARVAM_TTS_API_KEY",
+};
+
+const clientCache = new Map<string, SarvamAIClient>();
+
+function isValidKey(value: string | undefined): value is string {
+  const trimmed = value?.trim();
+  return Boolean(trimmed && trimmed.length > 8 && !trimmed.startsWith("your_"));
 }
 
-export function getSarvamClient(): SarvamAIClient {
-  if (!singletonClient) {
-    const apiSubscriptionKey = process.env.SARVAM_API_KEY?.trim();
-    if (!apiSubscriptionKey) {
-      throw new Error("SARVAM_API_KEY is not configured in environment.");
-    }
-    singletonClient = new SarvamAIClient({ apiSubscriptionKey });
+export function resolveSarvamApiKey(product: SarvamProduct): string | undefined {
+  const specific = process.env[PRODUCT_ENV_VARS[product]];
+  if (isValidKey(specific)) return specific.trim();
+
+  const shared = process.env.SARVAM_API_KEY;
+  if (isValidKey(shared)) return shared.trim();
+
+  return undefined;
+}
+
+export function hasSarvamApiKey(product?: SarvamProduct): boolean {
+  if (product) return Boolean(resolveSarvamApiKey(product));
+  return (["doc_ai", "stt", "llm", "tts"] as SarvamProduct[]).some((p) =>
+    Boolean(resolveSarvamApiKey(p))
+  );
+}
+
+export function getSarvamClient(product: SarvamProduct = "llm"): SarvamAIClient {
+  const apiSubscriptionKey = resolveSarvamApiKey(product);
+  if (!apiSubscriptionKey) {
+    throw new Error(
+      `${PRODUCT_ENV_VARS[product]} (or fallback SARVAM_API_KEY) is not configured in environment.`
+    );
   }
-  return singletonClient;
+  const existing = clientCache.get(apiSubscriptionKey);
+  if (existing) return existing;
+
+  const client = new SarvamAIClient({ apiSubscriptionKey });
+  clientCache.set(apiSubscriptionKey, client);
+  return client;
 }
 
 function extractTextFromDocAiResults(results: unknown): string {
@@ -46,7 +76,13 @@ function extractTextFromDocAiResults(results: unknown): string {
       } else if (p.text) {
         chunks.push(p.text);
       } else if (Array.isArray(p.blocks)) {
-        for (const b of p.blocks) {
+        const sorted = [...p.blocks] as Array<{
+          text?: string;
+          content?: string;
+          reading_order?: number;
+        }>;
+        sorted.sort((a, b) => (a.reading_order ?? 0) - (b.reading_order ?? 0));
+        for (const b of sorted) {
           if (b.text) chunks.push(b.text);
           else if (b.content) chunks.push(b.content);
         }
@@ -61,7 +97,7 @@ export async function parseDocumentWithSarvam(
   language: SupportedLanguage
 ): Promise<{ text: string; trace: ApiTraceEntry }> {
   const started = Date.now();
-  if (!hasSarvamApiKey()) {
+  if (!hasSarvamApiKey("doc_ai")) {
     return {
       text: "",
       trace: {
@@ -70,12 +106,12 @@ export async function parseDocumentWithSarvam(
         model: "sarvam-vision-v1",
         mode: "fallback",
         latencyMs: Date.now() - started,
-        detail: "Demo mode (set SARVAM_API_KEY for live OCR)",
+        detail: "Demo mode (set SARVAM_DOC_AI_API_KEY or SARVAM_API_KEY)",
       },
     };
   }
 
-  const client = getSarvamClient();
+  const client = getSarvamClient("doc_ai");
   const langConfig = LANGUAGE_CONFIGS[language];
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
@@ -98,12 +134,13 @@ export async function parseDocumentWithSarvam(
     throw new Error("Document AI did not return a job_id.");
   }
 
-  // Poll up to ~25 seconds for a single book page / short PDF
-  const deadline = Date.now() + 25000;
+  // Poll up to ~45 seconds for a single book page / short PDF (route maxDuration = 60s)
+  const deadline = Date.now() + 45000;
   let finalStatus = "pending";
   while (Date.now() < deadline) {
     const statusRes = await client.docAi.getStatus(jobId);
     finalStatus = String(statusRes.status ?? "pending");
+    console.info(`[doc-ai] job ${jobId} status: ${finalStatus} (${Date.now() - started}ms)`);
     if (
       finalStatus === "completed" ||
       finalStatus === "partially_completed" ||
@@ -146,7 +183,7 @@ export async function transcribeWithSaaras(params: {
 }): Promise<{ transcript: string; trace: ApiTraceEntry }> {
   const started = Date.now();
   const langConfig = LANGUAGE_CONFIGS[params.language];
-  const client = getSarvamClient();
+  const client = getSarvamClient("stt");
 
   const res = await client.speechToText.transcribe({
     file: {
@@ -181,7 +218,7 @@ export async function completeWithSarvam105B(params: {
   temperature?: number;
 }): Promise<{ text: string; trace: ApiTraceEntry }> {
   const started = Date.now();
-  const client = getSarvamClient();
+  const client = getSarvamClient("llm");
 
   const messages: Array<{ role: "system" | "user"; content: string }> = [
     { role: "system", content: params.systemPrompt },
@@ -193,10 +230,10 @@ export async function completeWithSarvam105B(params: {
   }
 
   const res = await client.chat.completions({
-    model: "sarvam-105b",
+    model: "sarvam-105b-conversations",
     messages,
     temperature: params.temperature ?? 0.55,
-    max_tokens: params.maxTokens ?? 350,
+    max_tokens: params.maxTokens ?? 400,
     ...(params.jsonMode ? { response_format: { type: "json_object" } } : {}),
   });
 
@@ -208,7 +245,7 @@ export async function completeWithSarvam105B(params: {
     trace: {
       step: "sarvam_105b",
       label: "Sarvam 105B",
-      model: "sarvam-105b",
+      model: "sarvam-105b-conversations",
       mode: "live",
       latencyMs: Date.now() - started,
       detail: params.jsonMode ? "Structured JSON" : `${cleaned.length} chars`,
@@ -225,7 +262,7 @@ export async function synthesizeWithBulbul(params: {
   const langConfig = LANGUAGE_CONFIGS[params.language];
   const personaConfig = PERSONA_CONFIGS[params.persona];
 
-  if (!hasSarvamApiKey()) {
+  if (!hasSarvamApiKey("tts")) {
     return {
       audioBase64: undefined,
       mimeType: "audio/wav",
@@ -235,13 +272,13 @@ export async function synthesizeWithBulbul(params: {
         model: "bulbul:v3",
         mode: "fallback",
         latencyMs: Date.now() - started,
-        detail: "Demo mode (browser speech fallback)",
+        detail: "Demo mode (set SARVAM_TTS_API_KEY or SARVAM_API_KEY)",
       },
     };
   }
 
   try {
-    const client = getSarvamClient();
+    const client = getSarvamClient("tts");
     const res = await client.textToSpeech.convert({
       text: params.text.slice(0, 2000),
       language_code: langConfig.ttsCode,

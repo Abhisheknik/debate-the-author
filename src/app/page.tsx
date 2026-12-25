@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -29,6 +29,7 @@ const SESSION_STORAGE_KEY = "dta_active_session";
 export default function HomePage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const [selectedSampleId, setSelectedSampleId] = useState<string>(SAMPLE_CHAPTERS[0].id);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -37,6 +38,22 @@ export default function HomePage() {
   const [showApiFlow, setShowApiFlow] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Always reset loading state and cancel stale requests when returning to Home
+  useEffect(() => {
+    const resetLoading = () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      setIsStarting(false);
+    };
+
+    window.addEventListener("pageshow", resetLoading);
+    return () => {
+      window.removeEventListener("pageshow", resetLoading);
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -57,6 +74,10 @@ export default function HomePage() {
     setError(null);
     setIsStarting(true);
 
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
       let response: Response;
       if (uploadedFile) {
@@ -67,6 +88,7 @@ export default function HomePage() {
         response = await fetch("/api/sessions", {
           method: "POST",
           body: formData,
+          signal: controller.signal,
         });
       } else {
         response = await fetch("/api/sessions", {
@@ -77,6 +99,7 @@ export default function HomePage() {
             language,
             persona,
           }),
+          signal: controller.signal,
         });
       }
 
@@ -95,8 +118,14 @@ export default function HomePage() {
       };
       sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(snapshot));
 
+      abortControllerRef.current = null;
+      setIsStarting(false);
       router.push(`/debate?id=${encodeURIComponent(data.session.id)}`);
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setIsStarting(false);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setIsStarting(false);
     }
@@ -347,7 +376,11 @@ export default function HomePage() {
           {isStarting ? (
             <>
               <Loader2 className="h-5 w-5 animate-spin" />
-              <span>{uploadedFile ? "Reading page with Document AI…" : "Preparing debate…"}</span>
+              <span>
+                {uploadedFile
+                  ? "Reading page with Document AI… (10–30s)"
+                  : "Preparing debate…"}
+              </span>
             </>
           ) : (
             <>

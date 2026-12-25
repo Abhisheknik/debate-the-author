@@ -55,7 +55,7 @@ export async function POST(
     const traces: ApiTraceEntry[] = [];
     let radar: RadarCardData | null = null;
 
-    if (hasSarvamApiKey()) {
+    if (hasSarvamApiKey("llm")) {
       try {
         const prompt = buildRadarPrompt({
           bookTitle: session.bookTitle,
@@ -69,14 +69,14 @@ export async function POST(
         const llmRes = await completeWithSarvam105B({
           systemPrompt: prompt,
           jsonMode: true,
-          maxTokens: 650,
+          maxTokens: 800,
           temperature: 0.35,
         });
-        traces.push(llmRes.trace);
         radar = safeParseRadarJson(llmRes.text);
         if (!radar) {
           throw new Error("Could not parse structured Radar JSON from 105B");
         }
+        traces.push(llmRes.trace);
       } catch (err) {
         session.usedFallback = true;
         radar = buildFallbackRadar({

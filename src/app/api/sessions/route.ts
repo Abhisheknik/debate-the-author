@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     }
 
     const traces: ApiTraceEntry[] = [];
-    let usedFallback = !hasSarvamApiKey();
+    let usedFallback = false;
     let bookTitle = "";
     let author = "";
     let chapterLabel = "";
@@ -111,7 +111,7 @@ export async function POST(req: Request) {
 
     // Generate Turn 1 sharp question via Sarvam 105B
     let openingText = "";
-    if (hasSarvamApiKey()) {
+    if (hasSarvamApiKey("llm")) {
       try {
         const llmStarted = Date.now();
         const prompt = buildOpeningQuestionPrompt({
@@ -124,14 +124,14 @@ export async function POST(req: Request) {
         });
         const llmRes = await completeWithSarvam105B({
           systemPrompt: prompt,
-          maxTokens: 200,
+          maxTokens: 250,
           temperature: 0.65,
         });
         openingText = llmRes.text;
-        traces.push(llmRes.trace);
         if (!openingText) {
           throw new Error("Empty question from Sarvam 105B");
         }
+        traces.push(llmRes.trace);
         void llmStarted;
       } catch (err) {
         usedFallback = true;
@@ -147,13 +147,14 @@ export async function POST(req: Request) {
       }
     } else {
       openingText = buildFallbackOpeningQuestion({ bookTitle, language, persona });
+      usedFallback = true;
       traces.push({
         step: "sarvam_105b",
         label: "Sarvam 105B",
         model: "sarvam-105b",
         mode: "fallback",
         latencyMs: 120,
-        detail: "Demo mode (set SARVAM_API_KEY)",
+        detail: "Demo mode (set SARVAM_LLM_API_KEY or SARVAM_API_KEY)",
       });
     }
 
@@ -163,6 +164,7 @@ export async function POST(req: Request) {
       language,
       persona,
     });
+    if (ttsRes.trace.mode === "fallback") usedFallback = true;
     traces.push(ttsRes.trace);
 
     const now = new Date().toISOString();

@@ -276,11 +276,10 @@ function DebateRoomContent() {
           </span>
         </div>
 
-        {/* Demo notice only when no key */}
+        {/* Fallback notice */}
         {session.usedFallback && (
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-[11px] leading-snug text-amber-900">
-            Running in preview mode without <code className="font-mono">SARVAM_API_KEY</code>. Add your key in{" "}
-            <code className="font-mono">.env.local</code> for live Document AI, Saaras, 105B &amp; Bulbul.
+            One or more steps used a fallback response. Tap <span className="font-semibold">API</span> above to inspect the live trace.
           </div>
         )}
 
