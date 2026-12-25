@@ -7,7 +7,10 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
+  Quote,
   Share2,
+  Swords,
   XCircle,
 } from "lucide-react";
 import type { RadarCardData, SupportedLanguage } from "@/lib/types";
@@ -18,6 +21,46 @@ interface RadarCardProps {
   chapterLabel: string;
   language: SupportedLanguage;
   radar: RadarCardData;
+  onRematch?: () => void;
+  isRematching?: boolean;
+}
+
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = w;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 export function RadarCard({
@@ -26,8 +69,25 @@ export function RadarCard({
   chapterLabel,
   language,
   radar,
+  onRematch,
+  isRematching = false,
 }: RadarCardProps) {
   const [copied, setCopied] = useState(false);
+  const [savingPng, setSavingPng] = useState(false);
+
+  const dims = radar.dimensions ?? {
+    recall: radar.score,
+    depth: Math.max(1, radar.score - 1),
+    clarity: radar.score,
+    defense: radar.score,
+  };
+
+  const dimensionRows: Array<{ label: string; value: number }> = [
+    { label: "Recall", value: dims.recall },
+    { label: "Depth", value: dims.depth },
+    { label: "Clarity", value: dims.clarity },
+    { label: "Defense", value: dims.defense },
+  ];
 
   const buildShareText = () => {
     const lines = [
@@ -43,6 +103,9 @@ export function RadarCard({
       `Blind Spot: ${radar.blindSpot.concept}`,
       `${radar.blindSpot.whyItMatters}`,
     ];
+    if (radar.blindSpot.quote) {
+      lines.push(`Page quote: "${radar.blindSpot.quote}"`);
+    }
     if (radar.misconception) {
       lines.push(
         ``,
@@ -58,6 +121,234 @@ export function RadarCard({
       `3. ${radar.takeaways[2]}`
     );
     return lines.join("\n");
+  };
+
+  const generatePngBlob = async (): Promise<Blob | null> => {
+    const W = 720;
+    const PAD = 48;
+    const INNER = W - PAD * 2;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    // Pre-calculate height
+    canvas.width = W;
+    canvas.height = 1180;
+
+    // Background warm paper
+    ctx.fillStyle = "#FAF9F6";
+    ctx.fillRect(0, 0, W, canvas.height);
+
+    // Card frame
+    ctx.fillStyle = "#FFFFFF";
+    drawRoundedRect(ctx, 28, 28, W - 56, 1124, 24);
+    ctx.fill();
+    ctx.strokeStyle = "#E5E7EB";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    let y = 84;
+    ctx.fillStyle = "#52525B";
+    ctx.font = "600 16px Inter, system-ui, sans-serif";
+    ctx.fillText(`BLIND-SPOT RADAR · ${language.toUpperCase()}`, PAD + 8, y);
+
+    y += 42;
+    ctx.fillStyle = "#18181B";
+    ctx.font = "600 34px Georgia, serif";
+    const titleLines = wrapCanvasText(ctx, bookTitle, INNER - 140);
+    for (const l of titleLines.slice(0, 2)) {
+      ctx.fillText(l, PAD + 8, y);
+      y += 40;
+    }
+
+    // Score box
+    ctx.fillStyle = "#FAF9F6";
+    drawRoundedRect(ctx, W - PAD - 120, 74, 112, 92, 16);
+    ctx.fill();
+    ctx.strokeStyle = "#E5E7EB";
+    ctx.stroke();
+    ctx.fillStyle = "#18181B";
+    ctx.font = "700 40px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${radar.score}/10`, W - PAD - 64, 126);
+    ctx.font = "600 12px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#52525B";
+    ctx.fillText("RECALL", W - PAD - 64, 149);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "#52525B";
+    ctx.font = "400 18px Inter, system-ui, sans-serif";
+    ctx.fillText(`${author} · Survived ${radar.personaSurvived}`, PAD + 8, Math.max(y + 4, 184));
+    y = Math.max(y + 34, 214);
+
+    // Dashed divider
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = "#D4D4D8";
+    ctx.beginPath();
+    ctx.moveTo(PAD, y);
+    ctx.lineTo(W - PAD, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    y += 38;
+
+    // Verdict
+    ctx.fillStyle = "#18181B";
+    ctx.font = "italic 26px Georgia, serif";
+    for (const l of wrapCanvasText(ctx, `“${radar.verdict}”`, INNER - 16).slice(0, 2)) {
+      ctx.fillText(l, PAD + 8, y);
+      y += 34;
+    }
+    y += 18;
+
+    // Mastery bars (2x2)
+    dimensionRows.forEach((row, i) => {
+      const col = i % 2;
+      const rIdx = Math.floor(i / 2);
+      const bx = PAD + 8 + col * ((INNER - 36) / 2 + 20);
+      const by = y + rIdx * 52;
+      const bw = (INNER - 36) / 2;
+
+      ctx.fillStyle = "#52525B";
+      ctx.font = "600 14px Inter, system-ui, sans-serif";
+      ctx.fillText(row.label.toUpperCase(), bx, by);
+      ctx.fillStyle = "#18181B";
+      ctx.textAlign = "right";
+      ctx.fillText(`${row.value}/10`, bx + bw, by);
+      ctx.textAlign = "left";
+
+      ctx.fillStyle = "#E5E7EB";
+      drawRoundedRect(ctx, bx, by + 10, bw, 10, 5);
+      ctx.fill();
+      ctx.fillStyle = "#18181B";
+      drawRoundedRect(ctx, bx, by + 10, Math.max(10, (bw * row.value) / 10), 10, 5);
+      ctx.fill();
+    });
+    y += 122;
+
+    const drawBox = (
+      label: string,
+      concept: string,
+      body: string,
+      quote: string | undefined,
+      bg: string,
+      border: string,
+      accent: string
+    ) => {
+      ctx.font = "400 17px Inter, system-ui, sans-serif";
+      const bodyLines = wrapCanvasText(ctx, body, INNER - 48).slice(0, 3);
+      const quoteLines = quote
+        ? wrapCanvasText(ctx, `“${quote}”`, INNER - 56).slice(0, 2)
+        : [];
+      const h = 76 + bodyLines.length * 24 + (quoteLines.length ? quoteLines.length * 22 + 16 : 0);
+
+      ctx.fillStyle = bg;
+      drawRoundedRect(ctx, PAD, y, INNER, h, 16);
+      ctx.fill();
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      let ty = y + 28;
+      ctx.fillStyle = accent;
+      ctx.font = "700 13px Inter, system-ui, sans-serif";
+      ctx.fillText(label, PAD + 22, ty);
+      ty += 28;
+      ctx.fillStyle = "#18181B";
+      ctx.font = "700 20px Inter, system-ui, sans-serif";
+      ctx.fillText(wrapCanvasText(ctx, concept, INNER - 48)[0] || concept, PAD + 22, ty);
+      ty += 26;
+      ctx.fillStyle = "#3F3F46";
+      ctx.font = "400 17px Inter, system-ui, sans-serif";
+      for (const l of bodyLines) {
+        ctx.fillText(l, PAD + 22, ty);
+        ty += 24;
+      }
+      if (quoteLines.length) {
+        ty += 6;
+        ctx.fillStyle = accent;
+        ctx.font = "italic 15px Georgia, serif";
+        for (const ql of quoteLines) {
+          ctx.fillText(ql, PAD + 26, ty);
+          ty += 22;
+        }
+      }
+      y += h + 18;
+    };
+
+    drawBox(
+      "NAILED IT",
+      radar.nailedIt.concept,
+      radar.nailedIt.evidence,
+      undefined,
+      "#ECFDF5",
+      "#A7F3D0",
+      "#065F46"
+    );
+    drawBox(
+      "BLIND SPOT",
+      radar.blindSpot.concept,
+      radar.blindSpot.whyItMatters,
+      radar.blindSpot.quote,
+      "#FFFBEB",
+      "#FDE68A",
+      "#92400E"
+    );
+
+    // 3 Takeaways
+    y += 14;
+    ctx.fillStyle = "#52525B";
+    ctx.font = "700 14px Inter, system-ui, sans-serif";
+    ctx.fillText("3-POINT TAKEAWAY MEMORY CARD", PAD + 8, y);
+    y += 30;
+    ctx.font = "500 18px Inter, system-ui, sans-serif";
+    radar.takeaways.forEach((pt, i) => {
+      ctx.fillStyle = "#18181B";
+      const lines = wrapCanvasText(ctx, `${i + 1}. ${pt}`, INNER - 16).slice(0, 2);
+      for (const l of lines) {
+        ctx.fillText(l, PAD + 8, y);
+        y += 26;
+      }
+      y += 6;
+    });
+
+    // Footer
+    ctx.fillStyle = "#71717A";
+    ctx.font = "500 15px Inter, system-ui, sans-serif";
+    ctx.fillText("Debate the Author", PAD + 8, 1118);
+    ctx.textAlign = "right";
+    ctx.fillText("Powered by Sarvam AI", W - PAD - 8, 1118);
+
+    return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+  };
+
+  const handleSavePng = async () => {
+    setSavingPng(true);
+    try {
+      const blob = await generatePngBlob();
+      if (!blob) return;
+      const file = new File(
+        [blob],
+        `debate-radar-${bookTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`,
+        { type: "image/png" }
+      );
+      if (typeof navigator !== "undefined" && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `${bookTitle} — Blind-Spot Radar (${radar.score}/10)`,
+        });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      // Dismissed share sheet
+    } finally {
+      setSavingPng(false);
+    }
   };
 
   const handleCopy = async () => {
@@ -128,6 +419,24 @@ export function RadarCard({
           </p>
         </div>
 
+        {/* Mastery Dimensions */}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-5 pb-4">
+          {dimensionRows.map((d) => (
+            <div key={d.label} className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+                <span>{d.label}</span>
+                <span className="tabular-nums text-[#18181B]">{d.value}/10</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+                <div
+                  className="h-full rounded-full bg-[#18181B] transition-all"
+                  style={{ width: `${Math.max(8, d.value * 10)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* Diagnostic breakdown */}
         <div className="flex flex-col gap-2.5 px-5 pb-4">
           {/* Nailed It */}
@@ -156,6 +465,12 @@ export function RadarCard({
             <p className="mt-1 text-xs leading-relaxed text-amber-900/85">
               {radar.blindSpot.whyItMatters}
             </p>
+            {radar.blindSpot.quote && (
+              <div className="mt-2.5 flex items-start gap-1.5 border-t border-amber-200/80 pt-2 text-[11px] italic leading-snug text-amber-900">
+                <Quote className="mt-0.5 h-3 w-3 shrink-0" />
+                <span>&ldquo;{radar.blindSpot.quote}&rdquo;</span>
+              </div>
+            )}
           </div>
 
           {/* Misconception (optional) */}
@@ -171,6 +486,12 @@ export function RadarCard({
               <p className="mt-1 text-xs leading-relaxed text-red-900/85">
                 {radar.misconception.correction}
               </p>
+              {radar.misconception.quote && (
+                <div className="mt-2.5 flex items-start gap-1.5 border-t border-red-200/80 pt-2 text-[11px] italic leading-snug text-red-900">
+                  <Quote className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>&ldquo;{radar.misconception.quote}&rdquo;</span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -200,24 +521,47 @@ export function RadarCard({
         </div>
       </article>
 
+      {/* Rematch Blind Spot CTA */}
+      {onRematch && (
+        <button
+          type="button"
+          onClick={onRematch}
+          disabled={isRematching}
+          className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-medium text-amber-950 transition-colors hover:bg-amber-100 active:scale-[0.985] disabled:opacity-60"
+        >
+          <Swords className="h-4 w-4" />
+          <span>{isRematching ? "Starting rematch…" : "Rematch Blind Spot (2 turns)"}</span>
+        </button>
+      )}
+
       {/* Actions */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={handleCopy}
-          className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-4 text-sm font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98]"
+          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98]"
         >
-          {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
-          <span>{copied ? "Copied!" : "Copy Card"}</span>
+          {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+          <span>{copied ? "Copied" : "Copy"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSavePng}
+          disabled={savingPng}
+          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98] disabled:opacity-60"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span>{savingPng ? "Saving…" : "PNG"}</span>
         </button>
 
         <button
           type="button"
           onClick={handleShare}
-          className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl bg-[#18181B] px-4 text-sm font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A] active:scale-[0.98]"
+          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A] active:scale-[0.98]"
         >
-          <Share2 className="h-4 w-4" />
-          <span>Save / Share</span>
+          <Share2 className="h-3.5 w-3.5" />
+          <span>Share</span>
         </button>
       </div>
     </div>

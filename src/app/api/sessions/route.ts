@@ -35,6 +35,11 @@ export async function POST(req: Request) {
     let sampleId: string | undefined;
     let uploadedFile: File | null = null;
     let customTitle = "";
+    let customAuthor = "";
+    let customChapterLabel = "";
+    let customSourceText = "";
+    let focusConcept = "";
+    let maxTurns: 2 | 3 = 3;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
@@ -54,11 +59,21 @@ export async function POST(req: Request) {
         persona?: PersonaId;
         sampleId?: string;
         title?: string;
+        author?: string;
+        chapterLabel?: string;
+        sourceText?: string;
+        focusConcept?: string;
+        maxTurns?: number;
       };
       if (body.language && VALID_LANGUAGES.has(body.language)) language = body.language;
       if (body.persona && VALID_PERSONAS.has(body.persona)) persona = body.persona;
       sampleId = body.sampleId;
       customTitle = body.title?.trim() ?? "";
+      customAuthor = body.author?.trim() ?? "";
+      customChapterLabel = body.chapterLabel?.trim() ?? "";
+      customSourceText = body.sourceText?.trim() ?? "";
+      focusConcept = body.focusConcept?.trim() ?? "";
+      if (body.maxTurns === 2) maxTurns = 2;
     }
 
     const traces: ApiTraceEntry[] = [];
@@ -100,12 +115,18 @@ export async function POST(req: Request) {
           detail: err instanceof Error ? err.message.slice(0, 60) : "Document AI fallback",
         });
       }
+    } else if (customSourceText) {
+      sourceType = "upload";
+      bookTitle = customTitle || "Saved Chapter";
+      author = customAuthor || "Your Book";
+      chapterLabel = focusConcept ? `Rematch · ${focusConcept}` : customChapterLabel || "Saved Page";
+      sourceText = customSourceText;
     } else {
       const sample = getSampleChapterById(sampleId ?? "") ?? SAMPLE_CHAPTERS[0];
       sourceType = "sample";
       bookTitle = sample.title;
       author = sample.author;
-      chapterLabel = sample.chapterLabel;
+      chapterLabel = focusConcept ? `Rematch · ${focusConcept}` : sample.chapterLabel;
       sourceText = sample.excerpt;
     }
 
@@ -121,6 +142,8 @@ export async function POST(req: Request) {
           sourceText,
           language,
           persona,
+          focusConcept: focusConcept || undefined,
+          maxTurns,
         });
         const llmRes = await completeWithSarvam105B({
           systemPrompt: prompt,
@@ -187,7 +210,8 @@ export async function POST(req: Request) {
       sourceText,
       language,
       persona,
-      maxTurns: 3,
+      focusConcept: focusConcept || undefined,
+      maxTurns,
       currentTurn: 1,
       userTurnsCompleted: 0,
       status: "active",
@@ -205,8 +229,11 @@ export async function POST(req: Request) {
         bookTitle: session.bookTitle,
         author: session.author,
         chapterLabel: session.chapterLabel,
+        sourceType: session.sourceType,
+        sourceText: session.sourceText,
         language: session.language,
         persona: session.persona,
+        focusConcept: session.focusConcept,
         maxTurns: session.maxTurns,
         currentTurn: session.currentTurn,
         userTurnsCompleted: session.userTurnsCompleted,

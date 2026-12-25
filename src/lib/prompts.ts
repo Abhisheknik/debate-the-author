@@ -24,16 +24,22 @@ export function buildOpeningQuestionPrompt(params: {
   sourceText: string;
   language: SupportedLanguage;
   persona: PersonaId;
+  focusConcept?: string;
+  maxTurns?: number;
 }): string {
   const lang = LANGUAGE_CONFIGS[params.language];
   const persona = PERSONA_CONFIGS[params.persona];
+  const totalTurns = params.maxTurns ?? 3;
+  const rematchLine = params.focusConcept
+    ? `\nREMATCH FOCUS: In a previous debate, the reader missed "${params.focusConcept}". Target this exact concept sharply in your opening question!`
+    : "";
 
-  return `You are running Turn 1 of a 3-turn active recall voice debate called "Debate the Author".
+  return `You are running Turn 1 of a ${totalTurns}-turn active recall voice debate called "Debate the Author".
 
 ${getPersonaInstruction(params.persona)}
 
 Target Language: ${lang.label}. ${lang.styleHint}
-Persona Name: ${persona.name}.
+Persona Name: ${persona.name}.${rematchLine}
 
 CHAPTER EXCERPT (${params.bookTitle} by ${params.author} — ${params.chapterLabel}):
 """
@@ -107,7 +113,7 @@ export function buildRadarPrompt(params: {
     .map((t) => `${t.role === "ai" ? persona.name.toUpperCase() : "READER"} (Turn ${t.turnNumber}): ${t.text}`)
     .join("\n");
 
-  return `You are evaluating a completed 3-turn active recall voice debate for "Debate the Author".
+  return `You are evaluating a completed active recall voice debate for "Debate the Author".
 
 Target Language for all string values: ${lang.label}. ${lang.styleHint}
 
@@ -116,7 +122,7 @@ CHAPTER EXCERPT (${params.bookTitle} by ${params.author} — ${params.chapterLab
 ${params.sourceText.slice(0, 6000)}
 """
 
-FULL 3-TURN TRANSCRIPT:
+FULL TRANSCRIPT:
 ${transcript}
 
 Produce ONLY a valid JSON object matching this exact schema (no markdown fences, no extra prose):
@@ -124,15 +130,22 @@ Produce ONLY a valid JSON object matching this exact schema (no markdown fences,
   "score": <integer 1 to 10>,
   "personaSurvived": "${persona.name}",
   "verdict": "<punchy 5-10 word editorial headline summarizing their recall>",
+  "dimensions": {
+    "recall": <integer 1 to 10>,
+    "depth": <integer 1 to 10>,
+    "clarity": <integer 1 to 10>,
+    "defense": <integer 1 to 10>
+  },
   "nailedIt": {
     "concept": "<exact concept from the excerpt the reader explained clearly (3-7 words)>",
     "evidence": "<1 crisp sentence explaining what they got right>"
   },
   "blindSpot": {
     "concept": "<exact key idea from the excerpt the reader missed or glossed over (3-7 words)>",
-    "whyItMatters": "<1 crisp sentence capturing that missed idea from the page>"
+    "whyItMatters": "<1 crisp sentence capturing that missed idea from the page>",
+    "quote": "<short verbatim 8-20 word quote copied directly from the CHAPTER EXCERPT above proving this blind spot>"
   },
-  "misconception": <null OR { "concept": "<short label>", "correction": "<1 crisp sentence correcting an oversimplification or twist>" }>,
+  "misconception": <null OR { "concept": "<short label>", "correction": "<1 crisp sentence correcting an oversimplification or twist>", "quote": "<optional short verbatim quote from the CHAPTER EXCERPT>" }>,
   "takeaways": [
     "<concise memory anchor 1 (max 14 words)>",
     "<concise memory anchor 2 (max 14 words)>",
@@ -140,5 +153,5 @@ Produce ONLY a valid JSON object matching this exact schema (no markdown fences,
   ]
 }
 
-Be fair, specific to the chapter excerpt, and honest. If the reader made no clear misconception, set "misconception" to null.`;
+Be fair, specific to the chapter excerpt, and honest. Copy "quote" verbatim from the excerpt. If the reader made no clear misconception, set "misconception" to null.`;
 }

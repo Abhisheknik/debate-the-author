@@ -418,6 +418,12 @@ export function buildFallbackRadar(params: {
   const wordCount = userText.split(/\s+/).filter(Boolean).length;
   const score = Math.min(9, Math.max(6, Math.round(5 + wordCount / 18)));
   const isAtomic = params.bookTitle.toLowerCase().includes("atomic");
+  const dimensions = {
+    recall: score,
+    depth: Math.max(5, Math.min(10, score - 1)),
+    clarity: Math.max(5, Math.min(10, score + (wordCount > 30 ? 1 : 0))),
+    defense: Math.max(5, Math.min(10, score)),
+  };
 
   if (isAtomic) {
     return {
@@ -427,6 +433,7 @@ export function buildFallbackRadar(params: {
         params.language === "Hinglish"
           ? "Solid recall — compounding pakad mein hai!"
           : "Strong recall with one sharp nuance missed",
+      dimensions,
       nailedIt: {
         concept: "1% daily compounding over time",
         evidence:
@@ -436,6 +443,7 @@ export function buildFallbackRadar(params: {
         concept: "Time magnifies both good & bad habits",
         whyItMatters:
           "Clear emphasizes that compounding cuts both ways—bad habits quietly erode you by 1% daily just as silently as good ones build you.",
+        quote: "Good habits make time your ally. Bad habits make time your enemy.",
       },
       misconception:
         wordCount < 25
@@ -443,6 +451,7 @@ export function buildFallbackRadar(params: {
               concept: "Over-relying on goal-setting",
               correction:
                 "Goals only set direction; it's the daily system that actually determines whether you make progress.",
+              quote: "Winners and losers often share the exact same goals.",
             }
           : null,
       takeaways: [
@@ -457,6 +466,7 @@ export function buildFallbackRadar(params: {
     score,
     personaSurvived: personaName,
     verdict: "Nuanced grasp of behavioral money instincts",
+    dimensions,
     nailedIt: {
       concept: "Lived experience shapes financial beliefs",
       evidence:
@@ -466,6 +476,8 @@ export function buildFallbackRadar(params: {
       concept: "Early-adulthood anchoring effect",
       whyItMatters:
         "Housel highlights that market conditions in your twenties disproportionately anchor how you judge inflation and risk for life.",
+      quote:
+        "Our instincts about risk, saving, and trust in markets get anchored to what happened to us when we were young adults.",
     },
     misconception: null,
     takeaways: [
@@ -474,6 +486,11 @@ export function buildFallbackRadar(params: {
       "No one is crazy—everyone is playing a different game.",
     ],
   };
+}
+
+function clampDim(val: unknown, fallback: number): number {
+  if (typeof val !== "number" || !Number.isFinite(val)) return fallback;
+  return Math.min(10, Math.max(1, Math.round(val)));
 }
 
 export function safeParseRadarJson(raw: string): RadarCardData | null {
@@ -493,10 +510,17 @@ export function safeParseRadarJson(raw: string): RadarCardData | null {
     ) {
       return null;
     }
+    const score = Math.min(10, Math.max(1, Math.round(parsed.score)));
     return {
-      score: Math.min(10, Math.max(1, Math.round(parsed.score))),
+      score,
       personaSurvived: parsed.personaSurvived || "The Author",
       verdict: parsed.verdict || "Strong active recall session",
+      dimensions: {
+        recall: clampDim(parsed.dimensions?.recall, score),
+        depth: clampDim(parsed.dimensions?.depth, Math.max(1, score - 1)),
+        clarity: clampDim(parsed.dimensions?.clarity, score),
+        defense: clampDim(parsed.dimensions?.defense, score),
+      },
       nailedIt: {
         concept: parsed.nailedIt.concept,
         evidence: parsed.nailedIt.evidence || "",
@@ -504,11 +528,20 @@ export function safeParseRadarJson(raw: string): RadarCardData | null {
       blindSpot: {
         concept: parsed.blindSpot.concept,
         whyItMatters: parsed.blindSpot.whyItMatters || "",
+        quote:
+          typeof parsed.blindSpot.quote === "string" && parsed.blindSpot.quote.trim()
+            ? parsed.blindSpot.quote.trim()
+            : undefined,
       },
       misconception: parsed.misconception?.concept
         ? {
             concept: parsed.misconception.concept,
             correction: parsed.misconception.correction || "",
+            quote:
+              typeof parsed.misconception.quote === "string" &&
+              parsed.misconception.quote.trim()
+                ? parsed.misconception.quote.trim()
+                : undefined,
           }
         : null,
       takeaways: [

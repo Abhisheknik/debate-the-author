@@ -7,7 +7,9 @@ import {
   ChevronDown,
   ChevronUp,
   Cpu,
+  FileText,
   Loader2,
+  Mic,
   Sparkles,
 } from "lucide-react";
 import { AudioPlayer } from "@/components/AudioPlayer";
@@ -16,6 +18,7 @@ import { getSampleChapterById, SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
   PERSONA_CONFIGS,
   type ApiTraceEntry,
+  type BookshelfEntry,
   type DebateTurn,
   type FinishResponse,
   type PersonaId,
@@ -24,15 +27,19 @@ import {
 } from "@/lib/types";
 
 const SESSION_STORAGE_KEY = "dta_active_session";
+const BOOKSHELF_STORAGE_KEY = "dta_bookshelf";
 
 interface ClientSessionSnapshot {
   id: string;
   bookTitle: string;
   author: string;
   chapterLabel: string;
+  sourceType?: "sample" | "upload";
+  sourceText?: string;
   language: SupportedLanguage;
   persona: PersonaId;
-  maxTurns: 3;
+  focusConcept?: string;
+  maxTurns: 2 | 3;
   currentTurn: number;
   userTurnsCompleted: number;
   status: "active" | "ready_to_finish" | "completed";
@@ -40,6 +47,30 @@ interface ClientSessionSnapshot {
   sampleId?: string;
   turns: DebateTurn[];
   traces: ApiTraceEntry[];
+}
+
+function buildCompactSnapshot(s: ClientSessionSnapshot) {
+  return {
+    bookTitle: s.bookTitle,
+    author: s.author,
+    chapterLabel: s.chapterLabel,
+    sourceType: s.sourceType,
+    sourceText: s.sourceText,
+    language: s.language,
+    persona: s.persona,
+    focusConcept: s.focusConcept,
+    maxTurns: s.maxTurns,
+    currentTurn: s.currentTurn,
+    userTurnsCompleted: s.userTurnsCompleted,
+    status: s.status,
+    usedFallback: s.usedFallback,
+    turns: s.turns.map((t) => ({
+      turnNumber: t.turnNumber,
+      role: t.role,
+      text: t.text,
+      createdAt: t.createdAt,
+    })),
+  };
 }
 
 function DebateRoomContent() {
@@ -50,6 +81,7 @@ function DebateRoomContent() {
   const [session, setSession] = useState<ClientSessionSnapshot | null>(null);
   const [showApiFlow, setShowApiFlow] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showExtracted, setShowExtracted] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +132,7 @@ function DebateRoomContent() {
     try {
       const formData = new FormData();
       formData.append("audio", blob, "answer.webm");
+      formData.append("sessionSnapshot", JSON.stringify(buildCompactSnapshot(session)));
       const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/turn`, {
         method: "POST",
         body: formData,
@@ -127,7 +160,10 @@ function DebateRoomContent() {
       const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/turn`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: sampleText }),
+        body: JSON.stringify({
+          text: sampleText,
+          sessionSnapshot: buildCompactSnapshot(session),
+        }),
       });
       const data = (await res.json()) as TurnResponse & { error?: string };
       if (!res.ok) throw new Error(data.error || "Could not submit sample answer.");
@@ -145,6 +181,8 @@ function DebateRoomContent() {
     try {
       const res = await fetch(`/api/sessions/${encodeURIComponent(target.id)}/finish`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionSnapshot: buildCompactSnapshot(target) }),
       });
       const data = (await res.json()) as FinishResponse & { error?: string };
       if (!res.ok) throw new Error(data.error || "Could not generate Radar Card.");
@@ -156,6 +194,29 @@ function DebateRoomContent() {
         traces: data.traces,
       };
       sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(completed));
+
+      // Save to Bookshelf in localStorage for future Rematch
+      try {
+        const entry: BookshelfEntry = {
+          id: target.id,
+          bookTitle: target.bookTitle,
+          author: target.author,
+          chapterLabel: target.chapterLabel,
+          language: target.language,
+          persona: target.persona,
+          sourceText: target.sourceText ?? "",
+          sampleId: target.sampleId,
+          radar: data.radar,
+          completedAt: new Date().toISOString(),
+        };
+        const rawShelf = localStorage.getItem(BOOKSHELF_STORAGE_KEY);
+        const existing = rawShelf ? (JSON.parse(rawShelf) as BookshelfEntry[]) : [];
+        const deduped = [entry, ...existing.filter((e) => e.id !== entry.id)].slice(0, 8);
+        localStorage.setItem(BOOKSHELF_STORAGE_KEY, JSON.stringify(deduped));
+      } catch {
+        // Ignore storage quota errors
+      }
+
       router.push(`/radar?id=${encodeURIComponent(target.id)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to score your debate.");
@@ -183,15 +244,17 @@ function DebateRoomContent() {
 
   const personaConfig = PERSONA_CONFIGS[session.persona];
   const latestAiTurn = [...session.turns].reverse().find((t) => t.role === "ai");
+  const latestUserTurn = [...session.turns].reverse().find((t) => t.role === "user");
   const priorTurns = latestAiTurn
-    ? session.turns.filter((t) => t !== latestAiTurn)
+    ? session.turns.filter((t) => t !== latestAiTurn && t !== latestUserTurn)
     : session.turns;
   const activeTurnDisplay = Math.min(session.maxTurns, session.userTurnsCompleted + 1);
+  const steps = Array.from({ length: session.maxTurns }, (_, idx) => idx + 1);
 
   return (
     <div className="flex flex-1 flex-col">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3">
+      <header className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3 lg:px-8 lg:py-4">
         <button
           type="button"
           onClick={() => router.push("/")}
@@ -206,7 +269,7 @@ function DebateRoomContent() {
             Turn {activeTurnDisplay} of {session.maxTurns}
           </span>
           <div className="mt-1 flex items-center gap-1.5">
-            {[1, 2, 3].map((step) => (
+            {steps.map((step) => (
               <span
                 key={step}
                 className={`h-1.5 w-6 rounded-full transition-colors ${
@@ -260,7 +323,8 @@ function DebateRoomContent() {
       )}
 
       {/* Main Stage */}
-      <main className="flex flex-1 flex-col gap-4 px-5 pt-5 pb-6">
+      <main className="flex flex-1 flex-col gap-4 px-5 pt-5 pb-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:px-8 lg:pt-8">
+        <div className="flex flex-col gap-4 lg:col-span-7">
         {/* Book metadata */}
         <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB]/80 pb-3">
           <div className="min-w-0">
@@ -283,12 +347,57 @@ function DebateRoomContent() {
           </div>
         )}
 
+        {/* Document AI OCR Preview for uploaded pages */}
+        {session.sourceType === "upload" && session.sourceText && (
+          <section className="rounded-xl border border-[#E5E7EB] bg-white/80">
+            <button
+              type="button"
+              onClick={() => setShowExtracted((v) => !v)}
+              className="flex w-full items-center justify-between px-3.5 py-2 text-[11px] font-medium text-[#52525B]"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5" />
+                <span>Extracted page text ({session.sourceText.length} chars)</span>
+              </span>
+              {showExtracted ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+            {showExtracted && (
+              <div className="max-h-36 overflow-y-auto border-t border-[#E5E7EB] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#52525B]">
+                {session.sourceText.slice(0, 1200)}
+                {session.sourceText.length > 1200 ? "…" : ""}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Latest Saaras Codemix Transcript */}
+        {latestUserTurn && (
+          <section className="rounded-xl border border-[#E5E7EB] bg-[#F4F2EC]/80 px-4 py-3">
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+              <span className="inline-flex items-center gap-1">
+                <Mic className="h-3 w-3" />
+                <span>You said · Saaras</span>
+              </span>
+              <span>Turn {latestUserTurn.turnNumber}</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-[#18181B]">
+              &ldquo;{latestUserTurn.text}&rdquo;
+            </p>
+          </section>
+        )}
+
         {/* Current AI Question Card */}
         {latestAiTurn && (
           <section className="flex flex-col gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52525B]">
               <span>{personaConfig.name} asks</span>
-              <span>Round {latestAiTurn.turnNumber}/3</span>
+              <span>
+                Round {latestAiTurn.turnNumber}/{session.maxTurns}
+              </span>
             </div>
 
             <p className="font-serif text-[22px] font-normal leading-[1.35] text-[#18181B]">
@@ -305,7 +414,10 @@ function DebateRoomContent() {
             />
           </section>
         )}
+        </div>
 
+        {/* Right Column on Desktop: Transcript & History */}
+        <div className="flex flex-col gap-4 lg:col-span-5">
         {/* Collapsible prior turns */}
         {priorTurns.length > 0 && (
           <section className="rounded-xl border border-[#E5E7EB] bg-white/70">
@@ -335,10 +447,12 @@ function DebateRoomContent() {
             )}
           </section>
         )}
+        </div>
       </main>
 
       {/* Bottom Thumb-Zone Recorder */}
-      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3.5 pb-5 backdrop-blur-sm">
+      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3.5 pb-5 backdrop-blur-sm lg:px-8 lg:py-4">
+        <div className="mx-auto w-full lg:max-w-lg">
         {error && (
           <p className="mb-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
             {error}
@@ -372,6 +486,7 @@ function DebateRoomContent() {
             sampleLabel={`Try sample voice answer (${session.language})`}
           />
         )}
+        </div>
       </footer>
     </div>
   );

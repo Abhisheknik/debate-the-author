@@ -50,10 +50,18 @@ export interface DebateTurn {
   traces?: ApiTraceEntry[];
 }
 
+export interface RadarDimensions {
+  recall: number; // 0-10
+  depth: number; // 0-10
+  clarity: number; // 0-10
+  defense: number; // 0-10
+}
+
 export interface RadarCardData {
   score: number; // 0-10
   personaSurvived: string;
   verdict: string;
+  dimensions: RadarDimensions;
   nailedIt: {
     concept: string;
     evidence: string;
@@ -61,12 +69,27 @@ export interface RadarCardData {
   blindSpot: {
     concept: string;
     whyItMatters: string;
+    quote?: string;
   };
   misconception?: {
     concept: string;
     correction: string;
+    quote?: string;
   } | null;
   takeaways: [string, string, string];
+}
+
+export interface BookshelfEntry {
+  id: string;
+  bookTitle: string;
+  author: string;
+  chapterLabel: string;
+  language: SupportedLanguage;
+  persona: PersonaId;
+  sourceText: string;
+  sampleId?: string;
+  radar: RadarCardData;
+  completedAt: string;
 }
 
 export interface DebateSession {
@@ -78,9 +101,10 @@ export interface DebateSession {
   sourceText: string;
   language: SupportedLanguage;
   persona: PersonaId;
-  maxTurns: 3;
-  currentTurn: number; // 1..3 (number of AI questions asked so far)
-  userTurnsCompleted: number; // 0..3
+  focusConcept?: string; // Used for "Rematch Blind Spot" 2-turn debates
+  maxTurns: 2 | 3;
+  currentTurn: number; // 1..maxTurns (number of AI questions asked so far)
+  userTurnsCompleted: number; // 0..maxTurns
   status: "active" | "ready_to_finish" | "completed";
   turns: DebateTurn[];
   radar?: RadarCardData;
@@ -96,8 +120,11 @@ export interface CreateSessionResponse {
     | "bookTitle"
     | "author"
     | "chapterLabel"
+    | "sourceType"
+    | "sourceText"
     | "language"
     | "persona"
+    | "focusConcept"
     | "maxTurns"
     | "currentTurn"
     | "userTurnsCompleted"

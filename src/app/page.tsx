@@ -9,13 +9,16 @@ import {
   ChevronRight,
   Cpu,
   FileText,
+  History,
   Loader2,
+  Swords,
   X,
 } from "lucide-react";
 import { SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
   LANGUAGE_CONFIGS,
   PERSONA_CONFIGS,
+  type BookshelfEntry,
   type CreateSessionResponse,
   type PersonaId,
   type SupportedLanguage,
@@ -25,6 +28,13 @@ const LANGUAGES: SupportedLanguage[] = ["English", "Hinglish", "Hindi", "Marathi
 const PERSONAS: PersonaId[] = ["author", "skeptic", "kid"];
 
 const SESSION_STORAGE_KEY = "dta_active_session";
+const BOOKSHELF_STORAGE_KEY = "dta_bookshelf";
+const OCR_STEPS = [
+  "Uploading page…",
+  "Reading text with Document AI…",
+  "Crafting opening question…",
+  "Generating Bulbul voice…",
+];
 
 export default function HomePage() {
   const router = useRouter();
@@ -37,7 +47,37 @@ export default function HomePage() {
   const [persona, setPersona] = useState<PersonaId>("author");
   const [showApiFlow, setShowApiFlow] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [loadingStepIdx, setLoadingStepIdx] = useState(0);
+  const [bookshelf, setBookshelf] = useState<BookshelfEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  // Load saved past debates from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(BOOKSHELF_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as BookshelfEntry[];
+      if (Array.isArray(parsed)) {
+        queueMicrotask(() => setBookshelf(parsed.slice(0, 5)));
+      }
+    } catch {
+      // Ignore corrupt localStorage
+    }
+  }, []);
+
+  // Animate step label while uploading to Document AI
+  useEffect(() => {
+    if (!isStarting || !uploadedFile) {
+      queueMicrotask(() => setLoadingStepIdx(0));
+      return;
+    }
+    const timers = [
+      setTimeout(() => setLoadingStepIdx(1), 1200),
+      setTimeout(() => setLoadingStepIdx(2), 9000),
+      setTimeout(() => setLoadingStepIdx(3), 15000),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [isStarting, uploadedFile]);
 
   // Always reset loading state and cancel stale requests when returning to Home
   useEffect(() => {
@@ -131,10 +171,49 @@ export default function HomePage() {
     }
   };
 
+  const handleRematch = async (entry: BookshelfEntry) => {
+    setError(null);
+    setIsStarting(true);
+    try {
+      const response = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sampleId: entry.sampleId,
+          title: entry.bookTitle,
+          author: entry.author,
+          chapterLabel: entry.chapterLabel,
+          sourceText: entry.sourceText,
+          language: entry.language,
+          persona: entry.persona,
+          focusConcept: entry.radar.blindSpot.concept,
+          maxTurns: 2,
+        }),
+      });
+      const data = (await response.json()) as CreateSessionResponse & { error?: string };
+      if (!response.ok) {
+        throw new Error(data.error || "Could not start rematch.");
+      }
+      const snapshot = {
+        ...data.session,
+        sampleId: entry.sampleId,
+        turns: [data.openingTurn],
+        traces: data.traces,
+        radar: undefined,
+      };
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(snapshot));
+      setIsStarting(false);
+      router.push(`/debate?id=${encodeURIComponent(data.session.id)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start rematch.");
+      setIsStarting(false);
+    }
+  };
+
   return (
     <div className="flex flex-1 flex-col">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-3.5">
+      <header className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-3.5 lg:px-8 lg:py-4">
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#18181B] text-[#FAF9F6]">
             <BookOpen className="h-3.5 w-3.5" />
@@ -171,16 +250,18 @@ export default function HomePage() {
       )}
 
       {/* Main Content */}
-      <main className="flex flex-1 flex-col gap-5 px-5 pt-5 pb-6">
+      <main className="flex flex-1 flex-col gap-5 px-5 pt-5 pb-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:px-8 lg:pt-8 lg:pb-8">
+        {/* Left Column on Desktop: Hero + Chapter Source */}
+        <div className="flex flex-col gap-5 lg:col-span-7">
         {/* Hero */}
         <section>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#52525B]">
             3-Minute Active Recall
           </p>
-          <h1 className="mt-1.5 font-serif text-[28px] font-medium leading-[1.15] tracking-tight text-[#18181B]">
+          <h1 className="mt-1.5 font-serif text-[28px] font-medium leading-[1.15] tracking-tight text-[#18181B] lg:text-[38px]">
             Stop forgetting what you read.
           </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-[#52525B]">
+          <p className="mt-2 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
             Snap a book page or pick a chapter. Defend what you understood in 3 crisp voice turns.
           </p>
         </section>
@@ -292,7 +373,10 @@ export default function HomePage() {
             })}
           </div>
         </section>
+        </div>
 
+        {/* Right Column on Desktop: Controls + Bookshelf */}
+        <div className="flex flex-col gap-5 lg:col-span-5 lg:rounded-2xl lg:border lg:border-[#E5E7EB] lg:bg-white/75 lg:p-6">
         {/* Language Picker */}
         <section className="flex flex-col gap-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
@@ -358,10 +442,47 @@ export default function HomePage() {
             })}
           </div>
         </section>
+        {/* Bookshelf / Past Debates */}
+        {bookshelf.length > 0 && (
+          <section className="flex flex-col gap-2 pt-1">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+              <History className="h-3.5 w-3.5" />
+              <span>Your Bookshelf</span>
+            </div>
+            <div className="flex flex-col gap-2">
+              {bookshelf.map((entry) => (
+                <div
+                  key={`${entry.id}-${entry.completedAt}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-serif text-sm font-medium text-[#18181B]">
+                      {entry.bookTitle}
+                    </p>
+                    <p className="truncate text-[10px] text-[#52525B]">
+                      {entry.radar.score}/10 · Missed: {entry.radar.blindSpot.concept}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isStarting}
+                    onClick={() => void handleRematch(entry)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    <Swords className="h-3 w-3" />
+                    <span>Rematch</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        </div>
       </main>
 
       {/* Thumb-Zone Primary Action */}
-      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3 pb-5 backdrop-blur-sm">
+      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3 pb-5 backdrop-blur-sm lg:px-8 lg:py-4">
+        <div className="mx-auto w-full lg:max-w-md lg:ml-auto lg:mr-0">
         {error && (
           <p className="mb-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
             {error}
@@ -378,7 +499,7 @@ export default function HomePage() {
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>
                 {uploadedFile
-                  ? "Reading page with Document AI… (10–30s)"
+                  ? OCR_STEPS[loadingStepIdx] ?? OCR_STEPS[1]
                   : "Preparing debate…"}
               </span>
             </>
@@ -389,6 +510,7 @@ export default function HomePage() {
             </>
           )}
         </button>
+        </div>
       </footer>
     </div>
   );

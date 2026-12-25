@@ -13,6 +13,7 @@ interface MicRecorderProps {
 }
 
 const MAX_SECONDS = 60;
+const BAR_COUNT = 10;
 
 export function MicRecorder({
   disabled = false,
@@ -24,6 +25,7 @@ export function MicRecorder({
 }: MicRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [levels, setLevels] = useState<number[]>(() => Array(BAR_COUNT).fill(0.18));
   const [micError, setMicError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -31,8 +33,18 @@ export function MicRecorder({
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const secondsRef = useRef(0);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const cleanup = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -42,6 +54,7 @@ export function MicRecorder({
       streamRef.current = null;
     }
     mediaRecorderRef.current = null;
+    setLevels(Array(BAR_COUNT).fill(0.18));
   };
 
   useEffect(() => {
@@ -58,6 +71,37 @@ export function MicRecorder({
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+  };
+
+  const startLevelMeter = (stream: MediaStream) => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.smoothingTimeConstant = 0.72;
+      source.connect(analyser);
+
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        analyser.getByteFrequencyData(data);
+        const next: number[] = [];
+        for (let i = 0; i < BAR_COUNT; i++) {
+          const val = data[i + 1] ?? 0;
+          next.push(Math.max(0.18, Math.min(1, val / 190)));
+        }
+        setLevels(next);
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      // Non-critical visual enhancement
     }
   };
 
@@ -109,6 +153,7 @@ export function MicRecorder({
       mediaRecorderRef.current = recorder;
       recorder.start(250);
       setIsRecording(true);
+      startLevelMeter(stream);
 
       timerRef.current = setInterval(() => {
         secondsRef.current += 1;
@@ -163,9 +208,17 @@ export function MicRecorder({
           </>
         ) : isRecording ? (
           <>
-            <span className="h-2.5 w-2.5 rounded-full bg-white animate-pulse" />
-            <Square className="h-4 w-4 fill-current" />
-            <span>Stop &amp; Submit</span>
+            <div className="flex h-6 items-center gap-[2px]" aria-hidden="true">
+              {levels.map((lvl, i) => (
+                <span
+                  key={i}
+                  className="w-[3px] rounded-full bg-white/95 transition-[height] duration-75"
+                  style={{ height: `${Math.round(lvl * 22)}px` }}
+                />
+              ))}
+            </div>
+            <Square className="h-3.5 w-3.5 fill-current" />
+            <span>Stop</span>
             <span className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 text-xs tabular-nums">
               {formatTimer(seconds)} / 1:00
             </span>

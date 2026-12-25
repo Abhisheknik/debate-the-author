@@ -7,17 +7,60 @@ import {
   safeParseRadarJson,
 } from "@/lib/sarvam";
 import { sessionStore } from "@/lib/store";
-import type { ApiTraceEntry, FinishResponse, RadarCardData } from "@/lib/types";
+import type { ApiTraceEntry, DebateSession, FinishResponse, RadarCardData } from "@/lib/types";
 
 export const maxDuration = 60;
 
+function rehydrateSession(
+  id: string,
+  snapshot: Partial<DebateSession> | undefined
+): DebateSession | undefined {
+  if (!snapshot || !snapshot.sourceText || !snapshot.bookTitle) return undefined;
+  const now = new Date().toISOString();
+  const cleanTurns = (snapshot.turns ?? []).map((t) => ({
+    turnNumber: t.turnNumber,
+    role: t.role,
+    text: t.text,
+    createdAt: t.createdAt || now,
+  }));
+  const session: DebateSession = {
+    id,
+    bookTitle: snapshot.bookTitle,
+    author: snapshot.author || "Unknown Author",
+    chapterLabel: snapshot.chapterLabel || "Chapter",
+    sourceType: snapshot.sourceType === "upload" ? "upload" : "sample",
+    sourceText: snapshot.sourceText,
+    language: snapshot.language || "English",
+    persona: snapshot.persona || "author",
+    focusConcept: snapshot.focusConcept,
+    maxTurns: snapshot.maxTurns === 2 ? 2 : 3,
+    currentTurn: snapshot.currentTurn ?? 1,
+    userTurnsCompleted: snapshot.userTurnsCompleted ?? 0,
+    status: snapshot.status || "ready_to_finish",
+    turns: cleanTurns,
+    usedFallback: Boolean(snapshot.usedFallback),
+    createdAt: now,
+    updatedAt: now,
+  };
+  sessionStore.set(session);
+  return session;
+}
+
 export async function POST(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await context.params;
-    const session = sessionStore.get(id);
+    let snapshot: Partial<DebateSession> | undefined;
+    try {
+      const body = (await req.json()) as { sessionSnapshot?: Partial<DebateSession> };
+      snapshot = body?.sessionSnapshot;
+    } catch {
+      // Optional body
+    }
+
+    const session = sessionStore.get(id) ?? rehydrateSession(id, snapshot);
     if (!session) {
       return NextResponse.json(
         { error: "Session not found or expired. Please start a new debate." },
