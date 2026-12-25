@@ -1,0 +1,486 @@
+import { SarvamAIClient } from "sarvamai";
+import {
+  LANGUAGE_CONFIGS,
+  PERSONA_CONFIGS,
+  type ApiTraceEntry,
+  type DebateTurn,
+  type PersonaId,
+  type RadarCardData,
+  type SupportedLanguage,
+} from "./types";
+
+let singletonClient: SarvamAIClient | null = null;
+
+export function hasSarvamApiKey(): boolean {
+  const key = process.env.SARVAM_API_KEY?.trim();
+  return Boolean(key && key.length > 8 && key !== "your_indus_api_key_here");
+}
+
+export function getSarvamClient(): SarvamAIClient {
+  if (!singletonClient) {
+    const apiSubscriptionKey = process.env.SARVAM_API_KEY?.trim();
+    if (!apiSubscriptionKey) {
+      throw new Error("SARVAM_API_KEY is not configured in environment.");
+    }
+    singletonClient = new SarvamAIClient({ apiSubscriptionKey });
+  }
+  return singletonClient;
+}
+
+function extractTextFromDocAiResults(results: unknown): string {
+  if (!results || typeof results !== "object") return "";
+  const doc = results as {
+    documents?: Array<{
+      pages?: Array<{
+        markdown?: string;
+        text?: string;
+        blocks?: Array<{ text?: string; content?: string }>;
+      }>;
+    }>;
+  };
+  const chunks: string[] = [];
+  for (const d of doc.documents ?? []) {
+    for (const p of d.pages ?? []) {
+      if (p.markdown) {
+        chunks.push(p.markdown);
+      } else if (p.text) {
+        chunks.push(p.text);
+      } else if (Array.isArray(p.blocks)) {
+        for (const b of p.blocks) {
+          if (b.text) chunks.push(b.text);
+          else if (b.content) chunks.push(b.content);
+        }
+      }
+    }
+  }
+  return chunks.join("\n\n").trim();
+}
+
+export async function parseDocumentWithSarvam(
+  file: File,
+  language: SupportedLanguage
+): Promise<{ text: string; trace: ApiTraceEntry }> {
+  const started = Date.now();
+  if (!hasSarvamApiKey()) {
+    return {
+      text: "",
+      trace: {
+        step: "document_ai",
+        label: "Document AI",
+        model: "sarvam-vision-v1",
+        mode: "fallback",
+        latencyMs: Date.now() - started,
+        detail: "Demo mode (set SARVAM_API_KEY for live OCR)",
+      },
+    };
+  }
+
+  const client = getSarvamClient();
+  const langConfig = LANGUAGE_CONFIGS[language];
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  const startRes = await client.docAi.parse({
+    file: [
+      {
+        data: buffer,
+        filename: file.name || "chapter-page.jpg",
+        contentType: file.type || "image/jpeg",
+      },
+    ],
+    language: langConfig.bcp47,
+    output_format: "md",
+    auto_orient: true,
+  });
+
+  const jobId = startRes.job_id;
+  if (!jobId) {
+    throw new Error("Document AI did not return a job_id.");
+  }
+
+  // Poll up to ~25 seconds for a single book page / short PDF
+  const deadline = Date.now() + 25000;
+  let finalStatus = "pending";
+  while (Date.now() < deadline) {
+    const statusRes = await client.docAi.getStatus(jobId);
+    finalStatus = String(statusRes.status ?? "pending");
+    if (
+      finalStatus === "completed" ||
+      finalStatus === "partially_completed" ||
+      finalStatus === "failed" ||
+      finalStatus === "rejected"
+    ) {
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+
+  if (finalStatus !== "completed" && finalStatus !== "partially_completed") {
+    throw new Error(`Document AI job ended with status: ${finalStatus}`);
+  }
+
+  const results = await client.docAi.getResults(jobId, { format: "json" });
+  const extracted = extractTextFromDocAiResults(results);
+  if (!extracted) {
+    throw new Error("Document AI could not extract readable text from the page.");
+  }
+
+  return {
+    text: extracted,
+    trace: {
+      step: "document_ai",
+      label: "Document AI",
+      model: "sarvam-vision-v1",
+      mode: "live",
+      latencyMs: Date.now() - started,
+      detail: `${extracted.length} chars parsed`,
+    },
+  };
+}
+
+export async function transcribeWithSaaras(params: {
+  audioBuffer: Buffer;
+  filename: string;
+  contentType: string;
+  language: SupportedLanguage;
+}): Promise<{ transcript: string; trace: ApiTraceEntry }> {
+  const started = Date.now();
+  const langConfig = LANGUAGE_CONFIGS[params.language];
+  const client = getSarvamClient();
+
+  const res = await client.speechToText.transcribe({
+    file: {
+      data: params.audioBuffer,
+      filename: params.filename,
+      contentType: params.contentType,
+    },
+    model: "saaras:v4",
+    mode: "codemix",
+    language_code: params.language === "Hinglish" ? "hi-IN" : langConfig.bcp47,
+  });
+
+  const transcript = (res.transcript ?? "").trim();
+  return {
+    transcript,
+    trace: {
+      step: "saaras",
+      label: "Saaras STT",
+      model: "saaras:v4 (codemix)",
+      mode: "live",
+      latencyMs: Date.now() - started,
+      detail: `${transcript.split(/\s+/).filter(Boolean).length} words`,
+    },
+  };
+}
+
+export async function completeWithSarvam105B(params: {
+  systemPrompt: string;
+  userPrompt?: string;
+  jsonMode?: boolean;
+  maxTokens?: number;
+  temperature?: number;
+}): Promise<{ text: string; trace: ApiTraceEntry }> {
+  const started = Date.now();
+  const client = getSarvamClient();
+
+  const messages: Array<{ role: "system" | "user"; content: string }> = [
+    { role: "system", content: params.systemPrompt },
+  ];
+  if (params.userPrompt) {
+    messages.push({ role: "user", content: params.userPrompt });
+  } else {
+    messages.push({ role: "user", content: "Begin." });
+  }
+
+  const res = await client.chat.completions({
+    model: "sarvam-105b",
+    messages,
+    temperature: params.temperature ?? 0.55,
+    max_tokens: params.maxTokens ?? 350,
+    ...(params.jsonMode ? { response_format: { type: "json_object" } } : {}),
+  });
+
+  const content = res.choices?.[0]?.message?.content ?? "";
+  const cleaned = typeof content === "string" ? content.trim() : "";
+
+  return {
+    text: cleaned,
+    trace: {
+      step: "sarvam_105b",
+      label: "Sarvam 105B",
+      model: "sarvam-105b",
+      mode: "live",
+      latencyMs: Date.now() - started,
+      detail: params.jsonMode ? "Structured JSON" : `${cleaned.length} chars`,
+    },
+  };
+}
+
+export async function synthesizeWithBulbul(params: {
+  text: string;
+  language: SupportedLanguage;
+  persona: PersonaId;
+}): Promise<{ audioBase64?: string; mimeType: string; trace: ApiTraceEntry }> {
+  const started = Date.now();
+  const langConfig = LANGUAGE_CONFIGS[params.language];
+  const personaConfig = PERSONA_CONFIGS[params.persona];
+
+  if (!hasSarvamApiKey()) {
+    return {
+      audioBase64: undefined,
+      mimeType: "audio/wav",
+      trace: {
+        step: "bulbul",
+        label: "Bulbul TTS",
+        model: "bulbul:v3",
+        mode: "fallback",
+        latencyMs: Date.now() - started,
+        detail: "Demo mode (browser speech fallback)",
+      },
+    };
+  }
+
+  try {
+    const client = getSarvamClient();
+    const res = await client.textToSpeech.convert({
+      text: params.text.slice(0, 2000),
+      language_code: langConfig.ttsCode,
+      model: "bulbul:v3",
+      speaker: personaConfig.speaker,
+      pace: personaConfig.pace,
+      pitch: personaConfig.pitch,
+      enable_preprocessing: true,
+    });
+
+    const audioBase64 = res.audios?.[0];
+    return {
+      audioBase64,
+      mimeType: "audio/wav",
+      trace: {
+        step: "bulbul",
+        label: "Bulbul TTS",
+        model: `bulbul:v3 (${personaConfig.speaker})`,
+        mode: audioBase64 ? "live" : "fallback",
+        latencyMs: Date.now() - started,
+        detail: audioBase64 ? `${Math.round(audioBase64.length / 1024)} KB wav` : "No audio returned",
+      },
+    };
+  } catch (err) {
+    return {
+      audioBase64: undefined,
+      mimeType: "audio/wav",
+      trace: {
+        step: "bulbul",
+        label: "Bulbul TTS",
+        model: "bulbul:v3",
+        mode: "fallback",
+        latencyMs: Date.now() - started,
+        detail: err instanceof Error ? err.message.slice(0, 60) : "TTS fallback",
+      },
+    };
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Graceful Demo Fallback Helpers (used only when SARVAM_API_KEY is absent)   */
+/* -------------------------------------------------------------------------- */
+
+export function buildFallbackOpeningQuestion(params: {
+  bookTitle: string;
+  language: SupportedLanguage;
+  persona: PersonaId;
+}): string {
+  const isAtomic = params.bookTitle.toLowerCase().includes("atomic");
+
+  if (params.language === "Hinglish") {
+    if (isAtomic) {
+      return params.persona === "kid"
+        ? "Agar roz sirf 1 percent better banne se kuch bada dikhta hi nahi, toh yeh idea actually kaam kaise karta hai?"
+        : "Is chapter ke hisaab se log goals pe focus karne ke baad bhi kyun fail ho jaate hain? Ek line mein samjhao.";
+    }
+    return "Do smart log bilkul opposite financial decisions le sakte hain, phir bhi dono apni jagah sahi kaise ho sakte hain?";
+  }
+
+  if (params.language === "Hindi") {
+    if (isAtomic) {
+      return "इस अध्याय के अनुसार केवल लक्ष्य तय करने के बाद भी ज़्यादातर लोग क्यों हार जाते हैं?";
+    }
+    return "दो समझदार लोग बिल्कुल अलग वित्तीय फ़ैसले कैसे ले सकते हैं और फिर भी दोनों सही क्यों हो सकते हैं?";
+  }
+
+  if (params.language === "Marathi") {
+    if (isAtomic) {
+      return "या प्रकरणाच्या मते फक्त ध्येय ठरवूनही बहुतेक लोक का अपयशी ठरतात?";
+    }
+    return "दोन हुशार व्यक्ती पूर्णपणे वेगळे आर्थिक निर्णय घेऊ शकतात, तरीही दोघेही बरोबर कसे असू शकतात?";
+  }
+
+  // English
+  if (isAtomic) {
+    return params.persona === "skeptic"
+      ? "Most Olympians share the exact same goal of winning gold. So if goals don't separate winners from losers, what actually does?"
+      : "If improving by 1 percent a day is almost invisible, why does James Clear claim it matters more than one massive breakthrough?";
+  }
+  return params.persona === "kid"
+    ? "Why do two grown-ups with the same math numbers still make completely opposite choices with their money?"
+    : "Housel says spreadsheets miss the real reason people invest or panic. What actually drives our financial decisions?";
+}
+
+export function buildFallbackFollowUp(params: {
+  bookTitle: string;
+  language: SupportedLanguage;
+  persona: PersonaId;
+  nextTurnNumber: number;
+}): string {
+  const isAtomic = params.bookTitle.toLowerCase().includes("atomic");
+
+  if (params.language === "Hinglish") {
+    if (isAtomic) {
+      return params.nextTurnNumber === 2
+        ? "Fair point. Par agar mahino tak koi result hi na dikhe toh log quit kyun nahi kar dete—author us phase ko kya kehta hai?"
+        : "Last round! Winners aur losers ka goal same hota hai. Toh actual difference kya hai jo daily progress ko lock karta hai?";
+    }
+    return params.nextTurnNumber === 2
+      ? "Solid start. Par agar numbers sabke paas same hain, toh spreadsheet kyun fail ho jaati hai?"
+      : "Last question: jawani ke early economic experiences aapke lifelong risk instinct ko kaise lock karte hain?";
+  }
+
+  if (params.language === "Hindi") {
+    return params.nextTurnNumber === 2
+      ? "अच्छा उत्तर। लेकिन जब महीनों तक कोई परिणाम नहीं दिखता, तो लेखक उस कठिन चरण को क्या कहते हैं?"
+      : "अंतिम प्रश्न: यदि दो लोगों के पास समान जानकारी है, तो उनके दैनिक निर्णय या सिस्टम में असली अंतर क्या होता है?";
+  }
+
+  if (params.language === "Marathi") {
+    return params.nextTurnNumber === 2
+      ? "छान मुद्दा. पण महिनोनमहिने कोणताही परिणाम दिसत नाही, त्या टप्प्याला लेखक काय म्हणतात?"
+      : "शेवटचा प्रश्न: जर माहिती सारखीच असेल, तर दोघांच्या निर्णयात खरा फरक कशामुळे पडतो?";
+  }
+
+  if (isAtomic) {
+    return params.nextTurnNumber === 2
+      ? "Solid grasp. Now challenge yourself: what happens during the weeks when your effort feels completely invisible—what does Clear call that trap?"
+      : "Final round! Every competitor sets out with the same finish line. Defend why systems beat goals in one crisp sentence.";
+  }
+  return params.nextTurnNumber === 2
+    ? "Good point. Yet spreadsheets can calculate crash probabilities perfectly. Why does Housel say real decisions still ignore them?"
+    : "Final round! Give one concrete example of how someone's early-adulthood economy shapes how they judge risk forever.";
+}
+
+export function buildFallbackRadar(params: {
+  bookTitle: string;
+  language: SupportedLanguage;
+  persona: PersonaId;
+  history: DebateTurn[];
+}): RadarCardData {
+  const personaName = PERSONA_CONFIGS[params.persona].name;
+  const userText = params.history
+    .filter((t) => t.role === "user")
+    .map((t) => t.text)
+    .join(" ");
+  const wordCount = userText.split(/\s+/).filter(Boolean).length;
+  const score = Math.min(9, Math.max(6, Math.round(5 + wordCount / 18)));
+  const isAtomic = params.bookTitle.toLowerCase().includes("atomic");
+
+  if (isAtomic) {
+    return {
+      score,
+      personaSurvived: personaName,
+      verdict:
+        params.language === "Hinglish"
+          ? "Solid recall — compounding pakad mein hai!"
+          : "Strong recall with one sharp nuance missed",
+      nailedIt: {
+        concept: "1% daily compounding over time",
+        evidence:
+          "You clearly captured how tiny, repeatable improvements multiply into massive long-term gains instead of relying on one big event.",
+      },
+      blindSpot: {
+        concept: "Time magnifies both good & bad habits",
+        whyItMatters:
+          "Clear emphasizes that compounding cuts both ways—bad habits quietly erode you by 1% daily just as silently as good ones build you.",
+      },
+      misconception:
+        wordCount < 25
+          ? {
+              concept: "Over-relying on goal-setting",
+              correction:
+                "Goals only set direction; it's the daily system that actually determines whether you make progress.",
+            }
+          : null,
+      takeaways: [
+        "1% better daily compounds to 37× in a single year.",
+        "Stored effort breaks through the Plateau of Latent Potential.",
+        "Winners and losers share goals—daily systems decide outcomes.",
+      ],
+    };
+  }
+
+  return {
+    score,
+    personaSurvived: personaName,
+    verdict: "Nuanced grasp of behavioral money instincts",
+    nailedIt: {
+      concept: "Lived experience shapes financial beliefs",
+      evidence:
+        "You articulated why two rational people arrive at totally different risk choices based on the slice of history they experienced.",
+    },
+    blindSpot: {
+      concept: "Early-adulthood anchoring effect",
+      whyItMatters:
+        "Housel highlights that market conditions in your twenties disproportionately anchor how you judge inflation and risk for life.",
+    },
+    misconception: null,
+    takeaways: [
+      "0.00000001% of events shape ~80% of your worldview.",
+      "Financial choices happen at dinner tables, not spreadsheets.",
+      "No one is crazy—everyone is playing a different game.",
+    ],
+  };
+}
+
+export function safeParseRadarJson(raw: string): RadarCardData | null {
+  try {
+    const cleaned = raw
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const parsed = JSON.parse(cleaned) as Partial<RadarCardData>;
+    if (
+      typeof parsed.score !== "number" ||
+      !parsed.nailedIt?.concept ||
+      !parsed.blindSpot?.concept ||
+      !Array.isArray(parsed.takeaways) ||
+      parsed.takeaways.length < 3
+    ) {
+      return null;
+    }
+    return {
+      score: Math.min(10, Math.max(1, Math.round(parsed.score))),
+      personaSurvived: parsed.personaSurvived || "The Author",
+      verdict: parsed.verdict || "Strong active recall session",
+      nailedIt: {
+        concept: parsed.nailedIt.concept,
+        evidence: parsed.nailedIt.evidence || "",
+      },
+      blindSpot: {
+        concept: parsed.blindSpot.concept,
+        whyItMatters: parsed.blindSpot.whyItMatters || "",
+      },
+      misconception: parsed.misconception?.concept
+        ? {
+            concept: parsed.misconception.concept,
+            correction: parsed.misconception.correction || "",
+          }
+        : null,
+      takeaways: [
+        String(parsed.takeaways[0]),
+        String(parsed.takeaways[1]),
+        String(parsed.takeaways[2]),
+      ],
+    };
+  } catch {
+    return null;
+  }
+}

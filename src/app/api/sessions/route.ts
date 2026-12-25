@@ -1,0 +1,231 @@
+import { NextResponse } from "next/server";
+import { buildOpeningQuestionPrompt } from "@/lib/prompts";
+import { getSampleChapterById, SAMPLE_CHAPTERS } from "@/lib/samples";
+import {
+  buildFallbackOpeningQuestion,
+  completeWithSarvam105B,
+  hasSarvamApiKey,
+  parseDocumentWithSarvam,
+  synthesizeWithBulbul,
+} from "@/lib/sarvam";
+import { createSessionId, sessionStore } from "@/lib/store";
+import type {
+  ApiTraceEntry,
+  CreateSessionResponse,
+  DebateSession,
+  PersonaId,
+  SupportedLanguage,
+} from "@/lib/types";
+
+export const maxDuration = 60;
+
+const VALID_LANGUAGES = new Set<SupportedLanguage>([
+  "English",
+  "Hinglish",
+  "Hindi",
+  "Marathi",
+]);
+const VALID_PERSONAS = new Set<PersonaId>(["author", "skeptic", "kid"]);
+
+export async function POST(req: Request) {
+  try {
+    const contentType = req.headers.get("content-type") ?? "";
+    let language: SupportedLanguage = "English";
+    let persona: PersonaId = "author";
+    let sampleId: string | undefined;
+    let uploadedFile: File | null = null;
+    let customTitle = "";
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const rawLang = String(formData.get("language") ?? "English") as SupportedLanguage;
+      const rawPersona = String(formData.get("persona") ?? "author") as PersonaId;
+      language = VALID_LANGUAGES.has(rawLang) ? rawLang : "English";
+      persona = VALID_PERSONAS.has(rawPersona) ? rawPersona : "author";
+      sampleId = formData.get("sampleId") ? String(formData.get("sampleId")) : undefined;
+      customTitle = formData.get("title") ? String(formData.get("title")).trim() : "";
+      const fileEntry = formData.get("file");
+      if (fileEntry && fileEntry instanceof File && fileEntry.size > 0) {
+        uploadedFile = fileEntry;
+      }
+    } else {
+      const body = (await req.json()) as {
+        language?: SupportedLanguage;
+        persona?: PersonaId;
+        sampleId?: string;
+        title?: string;
+      };
+      if (body.language && VALID_LANGUAGES.has(body.language)) language = body.language;
+      if (body.persona && VALID_PERSONAS.has(body.persona)) persona = body.persona;
+      sampleId = body.sampleId;
+      customTitle = body.title?.trim() ?? "";
+    }
+
+    const traces: ApiTraceEntry[] = [];
+    let usedFallback = !hasSarvamApiKey();
+    let bookTitle = "";
+    let author = "";
+    let chapterLabel = "";
+    let sourceText = "";
+    let sourceType: "sample" | "upload" = "sample";
+
+    if (uploadedFile) {
+      sourceType = "upload";
+      const fileName = uploadedFile.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+      bookTitle = customTitle || fileName || "Uploaded Chapter";
+      author = "Your Book";
+      chapterLabel = "Scanned Page";
+
+      try {
+        const docResult = await parseDocumentWithSarvam(uploadedFile, language);
+        traces.push(docResult.trace);
+        if (docResult.trace.mode === "fallback") {
+          usedFallback = true;
+          // Provide a clear fallback excerpt so demo without key still completes
+          sourceText = SAMPLE_CHAPTERS[0].excerpt;
+          chapterLabel = "Demo Fallback (set SARVAM_API_KEY for live OCR)";
+        } else {
+          sourceText = docResult.text;
+        }
+      } catch (err) {
+        usedFallback = true;
+        sourceText = SAMPLE_CHAPTERS[0].excerpt;
+        chapterLabel = "OCR Fallback (sample excerpt used)";
+        traces.push({
+          step: "document_ai",
+          label: "Document AI",
+          model: "sarvam-vision-v1",
+          mode: "fallback",
+          latencyMs: 0,
+          detail: err instanceof Error ? err.message.slice(0, 60) : "Document AI fallback",
+        });
+      }
+    } else {
+      const sample = getSampleChapterById(sampleId ?? "") ?? SAMPLE_CHAPTERS[0];
+      sourceType = "sample";
+      bookTitle = sample.title;
+      author = sample.author;
+      chapterLabel = sample.chapterLabel;
+      sourceText = sample.excerpt;
+    }
+
+    // Generate Turn 1 sharp question via Sarvam 105B
+    let openingText = "";
+    if (hasSarvamApiKey()) {
+      try {
+        const llmStarted = Date.now();
+        const prompt = buildOpeningQuestionPrompt({
+          bookTitle,
+          author,
+          chapterLabel,
+          sourceText,
+          language,
+          persona,
+        });
+        const llmRes = await completeWithSarvam105B({
+          systemPrompt: prompt,
+          maxTokens: 200,
+          temperature: 0.65,
+        });
+        openingText = llmRes.text;
+        traces.push(llmRes.trace);
+        if (!openingText) {
+          throw new Error("Empty question from Sarvam 105B");
+        }
+        void llmStarted;
+      } catch (err) {
+        usedFallback = true;
+        openingText = buildFallbackOpeningQuestion({ bookTitle, language, persona });
+        traces.push({
+          step: "sarvam_105b",
+          label: "Sarvam 105B",
+          model: "sarvam-105b",
+          mode: "fallback",
+          latencyMs: 0,
+          detail: err instanceof Error ? err.message.slice(0, 60) : "LLM fallback",
+        });
+      }
+    } else {
+      openingText = buildFallbackOpeningQuestion({ bookTitle, language, persona });
+      traces.push({
+        step: "sarvam_105b",
+        label: "Sarvam 105B",
+        model: "sarvam-105b",
+        mode: "fallback",
+        latencyMs: 120,
+        detail: "Demo mode (set SARVAM_API_KEY)",
+      });
+    }
+
+    // Synthesize opening question audio via Bulbul TTS
+    const ttsRes = await synthesizeWithBulbul({
+      text: openingText,
+      language,
+      persona,
+    });
+    traces.push(ttsRes.trace);
+
+    const now = new Date().toISOString();
+    const openingTurn = {
+      turnNumber: 1,
+      role: "ai" as const,
+      text: openingText,
+      audioBase64: ttsRes.audioBase64,
+      audioMimeType: ttsRes.mimeType,
+      createdAt: now,
+      traces,
+    };
+
+    const session: DebateSession = {
+      id: createSessionId(),
+      bookTitle,
+      author,
+      chapterLabel,
+      sourceType,
+      sourceText,
+      language,
+      persona,
+      maxTurns: 3,
+      currentTurn: 1,
+      userTurnsCompleted: 0,
+      status: "active",
+      turns: [openingTurn],
+      usedFallback,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    sessionStore.set(session);
+
+    const payload: CreateSessionResponse = {
+      session: {
+        id: session.id,
+        bookTitle: session.bookTitle,
+        author: session.author,
+        chapterLabel: session.chapterLabel,
+        language: session.language,
+        persona: session.persona,
+        maxTurns: session.maxTurns,
+        currentTurn: session.currentTurn,
+        userTurnsCompleted: session.userTurnsCompleted,
+        status: session.status,
+        usedFallback: session.usedFallback,
+      },
+      openingTurn,
+      traces,
+    };
+
+    return NextResponse.json(payload, { status: 201 });
+  } catch (err) {
+    console.error("[POST /api/sessions] error:", err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to start debate session.",
+      },
+      { status: 500 }
+    );
+  }
+}
