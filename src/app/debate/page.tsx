@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { MicRecorder } from "@/components/MicRecorder";
+import { buildSarvamHeaders } from "@/lib/byok";
 import { getSampleChapterById, SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
   PERSONA_CONFIGS,
@@ -135,6 +136,7 @@ function DebateRoomContent() {
       formData.append("sessionSnapshot", JSON.stringify(buildCompactSnapshot(session)));
       const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/turn`, {
         method: "POST",
+        headers: buildSarvamHeaders(),
         body: formData,
       });
       const data = (await res.json()) as TurnResponse & { error?: string };
@@ -159,7 +161,7 @@ function DebateRoomContent() {
 
       const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/turn`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           text: sampleText,
           sessionSnapshot: buildCompactSnapshot(session),
@@ -181,7 +183,7 @@ function DebateRoomContent() {
     try {
       const res = await fetch(`/api/sessions/${encodeURIComponent(target.id)}/finish`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ sessionSnapshot: buildCompactSnapshot(target) }),
       });
       const data = (await res.json()) as FinishResponse & { error?: string };

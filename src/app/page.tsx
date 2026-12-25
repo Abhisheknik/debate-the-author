@@ -10,10 +10,22 @@ import {
   Cpu,
   FileText,
   History,
+  KeyRound,
   Loader2,
+  Mic,
+  Sparkles,
   Swords,
   X,
 } from "lucide-react";
+import { ApiKeyModal } from "@/components/ApiKeyModal";
+import {
+  buildSarvamHeaders,
+  getFreeDebatesRemaining,
+  getUserApiKey,
+  incrementFreeDebatesUsed,
+  MAX_FREE_DEBATES,
+  setUserApiKey,
+} from "@/lib/byok";
 import { SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
   LANGUAGE_CONFIGS,
@@ -49,11 +61,21 @@ export default function HomePage() {
   const [isStarting, setIsStarting] = useState(false);
   const [loadingStepIdx, setLoadingStepIdx] = useState(0);
   const [bookshelf, setBookshelf] = useState<BookshelfEntry[]>([]);
+  const [userApiKey, setUserApiKeyState] = useState("");
+  const [freeRemaining, setFreeRemaining] = useState(MAX_FREE_DEBATES);
+  const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [limitReached, setLimitReached] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load saved past debates from localStorage
+  // Load saved past debates, BYOK key, and remaining free credits
   useEffect(() => {
     try {
+      const savedKey = getUserApiKey();
+      const remaining = getFreeDebatesRemaining();
+      queueMicrotask(() => {
+        setUserApiKeyState(savedKey);
+        setFreeRemaining(remaining);
+      });
       const raw = localStorage.getItem(BOOKSHELF_STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as BookshelfEntry[];
@@ -64,6 +86,12 @@ export default function HomePage() {
       // Ignore corrupt localStorage
     }
   }, []);
+
+  const handleSaveUserKey = (nextKey: string) => {
+    setUserApiKey(nextKey);
+    setUserApiKeyState(nextKey);
+    setLimitReached(false);
+  };
 
   // Animate step label while uploading to Document AI
   useEffect(() => {
@@ -111,6 +139,12 @@ export default function HomePage() {
   };
 
   const handleStartDebate = async () => {
+    if (!userApiKey && freeRemaining <= 0) {
+      setLimitReached(true);
+      setKeyModalOpen(true);
+      return;
+    }
+
     setError(null);
     setIsStarting(true);
 
@@ -127,13 +161,14 @@ export default function HomePage() {
         formData.append("persona", persona);
         response = await fetch("/api/sessions", {
           method: "POST",
+          headers: buildSarvamHeaders(),
           body: formData,
           signal: controller.signal,
         });
       } else {
         response = await fetch("/api/sessions", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
             sampleId: selectedSampleId,
             language,
@@ -146,6 +181,11 @@ export default function HomePage() {
       const data = (await response.json()) as CreateSessionResponse & { error?: string };
       if (!response.ok) {
         throw new Error(data.error || "Could not start the debate.");
+      }
+
+      if (!userApiKey) {
+        incrementFreeDebatesUsed();
+        setFreeRemaining(getFreeDebatesRemaining());
       }
 
       // Persist client state snapshot for smooth transitions & refresh resilience
@@ -172,12 +212,18 @@ export default function HomePage() {
   };
 
   const handleRematch = async (entry: BookshelfEntry) => {
+    if (!userApiKey && freeRemaining <= 0) {
+      setLimitReached(true);
+      setKeyModalOpen(true);
+      return;
+    }
+
     setError(null);
     setIsStarting(true);
     try {
       const response = await fetch("/api/sessions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           sampleId: entry.sampleId,
           title: entry.bookTitle,
@@ -193,6 +239,10 @@ export default function HomePage() {
       const data = (await response.json()) as CreateSessionResponse & { error?: string };
       if (!response.ok) {
         throw new Error(data.error || "Could not start rematch.");
+      }
+      if (!userApiKey) {
+        incrementFreeDebatesUsed();
+        setFreeRemaining(getFreeDebatesRemaining());
       }
       const snapshot = {
         ...data.session,
@@ -223,18 +273,39 @@ export default function HomePage() {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowApiFlow((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-            showApiFlow
-              ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
-              : "border-[#E5E7EB] bg-white text-[#52525B] hover:border-[#D4D4D8]"
-          }`}
-        >
-          <Cpu className="h-3 w-3" />
-          <span>Show API Flow</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setLimitReached(false);
+              setKeyModalOpen(true);
+            }}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              userApiKey
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : freeRemaining === 0
+                ? "border-amber-300 bg-amber-50 text-amber-900"
+                : "border-[#E5E7EB] bg-white text-[#52525B] hover:border-[#D4D4D8]"
+            }`}
+          >
+            <KeyRound className="h-3 w-3" />
+            <span>{userApiKey ? "Your Key" : `${freeRemaining}/${MAX_FREE_DEBATES} free`}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowApiFlow((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              showApiFlow
+                ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
+                : "border-[#E5E7EB] bg-white text-[#52525B] hover:border-[#D4D4D8]"
+            }`}
+          >
+            <Cpu className="h-3 w-3" />
+            <span className="hidden sm:inline">Show API Flow</span>
+            <span className="sm:hidden">API</span>
+          </button>
+        </div>
       </header>
 
       {/* API Flow Peek */}
@@ -264,6 +335,31 @@ export default function HomePage() {
           <p className="mt-2 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
             Snap a book page or pick a chapter. Defend what you understood in 3 crisp voice turns.
           </p>
+
+          {/* 3-Step Visual Explainer */}
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white/80 px-2.5 py-2">
+              <Camera className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold text-[#18181B]">1. Snap</p>
+                <p className="truncate text-[9px] text-[#52525B]">Page or PDF</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white/80 px-2.5 py-2">
+              <Mic className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold text-[#18181B]">2. Speak</p>
+                <p className="truncate text-[9px] text-[#52525B]">3 voice turns</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white/80 px-2.5 py-2">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold text-[#18181B]">3. Radar</p>
+                <p className="truncate text-[9px] text-[#52525B]">Find blind spots</p>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* Source Picker: Camera / PDF or Sample Chapters */}
@@ -512,6 +608,15 @@ export default function HomePage() {
         </button>
         </div>
       </footer>
+
+      <ApiKeyModal
+        open={keyModalOpen}
+        initialKey={userApiKey}
+        freeRemaining={freeRemaining}
+        limitReached={limitReached}
+        onClose={() => setKeyModalOpen(false)}
+        onSave={handleSaveUserKey}
+      />
     </div>
   );
 }

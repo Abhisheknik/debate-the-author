@@ -25,7 +25,17 @@ function isValidKey(value: string | undefined): value is string {
   return Boolean(trimmed && trimmed.length > 8 && !trimmed.startsWith("your_"));
 }
 
-export function resolveSarvamApiKey(product: SarvamProduct): string | undefined {
+export function extractUserApiKey(req: Request): string | undefined {
+  const raw = req.headers.get("x-sarvam-api-key")?.trim();
+  return isValidKey(raw) ? raw : undefined;
+}
+
+export function resolveSarvamApiKey(
+  product: SarvamProduct,
+  apiKeyOverride?: string
+): string | undefined {
+  if (isValidKey(apiKeyOverride)) return apiKeyOverride.trim();
+
   const specific = process.env[PRODUCT_ENV_VARS[product]];
   if (isValidKey(specific)) return specific.trim();
 
@@ -35,15 +45,21 @@ export function resolveSarvamApiKey(product: SarvamProduct): string | undefined 
   return undefined;
 }
 
-export function hasSarvamApiKey(product?: SarvamProduct): boolean {
-  if (product) return Boolean(resolveSarvamApiKey(product));
+export function hasSarvamApiKey(
+  product?: SarvamProduct,
+  apiKeyOverride?: string
+): boolean {
+  if (product) return Boolean(resolveSarvamApiKey(product, apiKeyOverride));
   return (["doc_ai", "stt", "llm", "tts"] as SarvamProduct[]).some((p) =>
-    Boolean(resolveSarvamApiKey(p))
+    Boolean(resolveSarvamApiKey(p, apiKeyOverride))
   );
 }
 
-export function getSarvamClient(product: SarvamProduct = "llm"): SarvamAIClient {
-  const apiSubscriptionKey = resolveSarvamApiKey(product);
+export function getSarvamClient(
+  product: SarvamProduct = "llm",
+  apiKeyOverride?: string
+): SarvamAIClient {
+  const apiSubscriptionKey = resolveSarvamApiKey(product, apiKeyOverride);
   if (!apiSubscriptionKey) {
     throw new Error(
       `${PRODUCT_ENV_VARS[product]} (or fallback SARVAM_API_KEY) is not configured in environment.`
@@ -94,10 +110,11 @@ function extractTextFromDocAiResults(results: unknown): string {
 
 export async function parseDocumentWithSarvam(
   file: File,
-  language: SupportedLanguage
+  language: SupportedLanguage,
+  apiKeyOverride?: string
 ): Promise<{ text: string; trace: ApiTraceEntry }> {
   const started = Date.now();
-  if (!hasSarvamApiKey("doc_ai")) {
+  if (!hasSarvamApiKey("doc_ai", apiKeyOverride)) {
     return {
       text: "",
       trace: {
@@ -111,7 +128,7 @@ export async function parseDocumentWithSarvam(
     };
   }
 
-  const client = getSarvamClient("doc_ai");
+  const client = getSarvamClient("doc_ai", apiKeyOverride);
   const langConfig = LANGUAGE_CONFIGS[language];
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
@@ -180,10 +197,11 @@ export async function transcribeWithSaaras(params: {
   filename: string;
   contentType: string;
   language: SupportedLanguage;
+  apiKeyOverride?: string;
 }): Promise<{ transcript: string; trace: ApiTraceEntry }> {
   const started = Date.now();
   const langConfig = LANGUAGE_CONFIGS[params.language];
-  const client = getSarvamClient("stt");
+  const client = getSarvamClient("stt", params.apiKeyOverride);
 
   const res = await client.speechToText.transcribe({
     file: {
@@ -216,9 +234,10 @@ export async function completeWithSarvam105B(params: {
   jsonMode?: boolean;
   maxTokens?: number;
   temperature?: number;
+  apiKeyOverride?: string;
 }): Promise<{ text: string; trace: ApiTraceEntry }> {
   const started = Date.now();
-  const client = getSarvamClient("llm");
+  const client = getSarvamClient("llm", params.apiKeyOverride);
 
   const messages: Array<{ role: "system" | "user"; content: string }> = [
     { role: "system", content: params.systemPrompt },
@@ -257,12 +276,13 @@ export async function synthesizeWithBulbul(params: {
   text: string;
   language: SupportedLanguage;
   persona: PersonaId;
+  apiKeyOverride?: string;
 }): Promise<{ audioBase64?: string; mimeType: string; trace: ApiTraceEntry }> {
   const started = Date.now();
   const langConfig = LANGUAGE_CONFIGS[params.language];
   const personaConfig = PERSONA_CONFIGS[params.persona];
 
-  if (!hasSarvamApiKey("tts")) {
+  if (!hasSarvamApiKey("tts", params.apiKeyOverride)) {
     return {
       audioBase64: undefined,
       mimeType: "audio/wav",
@@ -278,7 +298,7 @@ export async function synthesizeWithBulbul(params: {
   }
 
   try {
-    const client = getSarvamClient("tts");
+    const client = getSarvamClient("tts", params.apiKeyOverride);
     const res = await client.textToSpeech.convert({
       text: params.text.slice(0, 2000),
       language_code: langConfig.ttsCode,

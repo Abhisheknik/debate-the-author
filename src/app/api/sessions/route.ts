@@ -4,6 +4,7 @@ import { getSampleChapterById, SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
   buildFallbackOpeningQuestion,
   completeWithSarvam105B,
+  extractUserApiKey,
   hasSarvamApiKey,
   parseDocumentWithSarvam,
   synthesizeWithBulbul,
@@ -30,6 +31,7 @@ const VALID_PERSONAS = new Set<PersonaId>(["author", "skeptic", "kid"]);
 export async function POST(req: Request) {
   try {
     const contentType = req.headers.get("content-type") ?? "";
+    const userApiKey = extractUserApiKey(req);
     let language: SupportedLanguage = "English";
     let persona: PersonaId = "author";
     let sampleId: string | undefined;
@@ -92,7 +94,7 @@ export async function POST(req: Request) {
       chapterLabel = "Scanned Page";
 
       try {
-        const docResult = await parseDocumentWithSarvam(uploadedFile, language);
+        const docResult = await parseDocumentWithSarvam(uploadedFile, language, userApiKey);
         traces.push(docResult.trace);
         if (docResult.trace.mode === "fallback") {
           usedFallback = true;
@@ -132,7 +134,7 @@ export async function POST(req: Request) {
 
     // Generate Turn 1 sharp question via Sarvam 105B
     let openingText = "";
-    if (hasSarvamApiKey("llm")) {
+    if (hasSarvamApiKey("llm", userApiKey)) {
       try {
         const llmStarted = Date.now();
         const prompt = buildOpeningQuestionPrompt({
@@ -149,6 +151,7 @@ export async function POST(req: Request) {
           systemPrompt: prompt,
           maxTokens: 250,
           temperature: 0.65,
+          apiKeyOverride: userApiKey,
         });
         openingText = llmRes.text;
         if (!openingText) {
@@ -186,6 +189,7 @@ export async function POST(req: Request) {
       text: openingText,
       language,
       persona,
+      apiKeyOverride: userApiKey,
     });
     if (ttsRes.trace.mode === "fallback") usedFallback = true;
     traces.push(ttsRes.trace);

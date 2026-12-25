@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Cpu, RotateCcw } from "lucide-react";
 import { RadarCard } from "@/components/RadarCard";
+import { buildSarvamHeaders } from "@/lib/byok";
 import type {
   ApiTraceEntry,
   CreateSessionResponse,
@@ -42,7 +43,7 @@ function RadarPageContent() {
     try {
       const res = await fetch("/api/sessions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           sampleId: snapshot.sampleId,
           title: snapshot.bookTitle,

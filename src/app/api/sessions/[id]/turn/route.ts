@@ -3,6 +3,7 @@ import { buildFollowUpPrompt } from "@/lib/prompts";
 import {
   buildFallbackFollowUp,
   completeWithSarvam105B,
+  extractUserApiKey,
   hasSarvamApiKey,
   synthesizeWithBulbul,
   transcribeWithSaaras,
@@ -53,6 +54,7 @@ export async function POST(
 ) {
   try {
     const { id } = await context.params;
+    const userApiKey = extractUserApiKey(req);
     const traces: ApiTraceEntry[] = [];
     let userText = "";
     let snapshot: Partial<DebateSession> | undefined;
@@ -118,7 +120,7 @@ export async function POST(
     }
 
     if (!userText && audioFile) {
-      if (hasSarvamApiKey("stt")) {
+      if (hasSarvamApiKey("stt", userApiKey)) {
         try {
           const arrayBuffer = await audioFile.arrayBuffer();
           const buffer = Buffer.from(arrayBuffer);
@@ -127,6 +129,7 @@ export async function POST(
             filename: audioFile.name || "answer.webm",
             contentType: audioFile.type || "audio/webm",
             language: session.language,
+            apiKeyOverride: userApiKey,
           });
           userText = sttRes.transcript;
           traces.push(sttRes.trace);
@@ -186,7 +189,7 @@ export async function POST(
       const nextTurnNumber = turnNumber + 1;
       let replyText = "";
 
-      if (hasSarvamApiKey("llm")) {
+      if (hasSarvamApiKey("llm", userApiKey)) {
         try {
           const prompt = buildFollowUpPrompt({
             bookTitle: session.bookTitle,
@@ -202,6 +205,7 @@ export async function POST(
             systemPrompt: prompt,
             maxTokens: 280,
             temperature: 0.6,
+            apiKeyOverride: userApiKey,
           });
           replyText = llmRes.text;
           if (!replyText) {
@@ -247,6 +251,7 @@ export async function POST(
         text: replyText,
         language: session.language,
         persona: session.persona,
+        apiKeyOverride: userApiKey,
       });
       if (ttsRes.trace.mode === "fallback") session.usedFallback = true;
       traces.push(ttsRes.trace);

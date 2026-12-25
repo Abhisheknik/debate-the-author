@@ -3,6 +3,7 @@ import { buildRadarPrompt } from "@/lib/prompts";
 import {
   buildFallbackRadar,
   completeWithSarvam105B,
+  extractUserApiKey,
   hasSarvamApiKey,
   safeParseRadarJson,
 } from "@/lib/sarvam";
@@ -52,6 +53,7 @@ export async function POST(
 ) {
   try {
     const { id } = await context.params;
+    const userApiKey = extractUserApiKey(req);
     let snapshot: Partial<DebateSession> | undefined;
     try {
       const body = (await req.json()) as { sessionSnapshot?: Partial<DebateSession> };
@@ -98,7 +100,7 @@ export async function POST(
     const traces: ApiTraceEntry[] = [];
     let radar: RadarCardData | null = null;
 
-    if (hasSarvamApiKey("llm")) {
+    if (hasSarvamApiKey("llm", userApiKey)) {
       try {
         const prompt = buildRadarPrompt({
           bookTitle: session.bookTitle,
@@ -114,6 +116,7 @@ export async function POST(
           jsonMode: true,
           maxTokens: 800,
           temperature: 0.35,
+          apiKeyOverride: userApiKey,
         });
         radar = safeParseRadarJson(llmRes.text);
         if (!radar) {
