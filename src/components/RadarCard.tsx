@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   BookmarkCheck,
@@ -8,18 +8,24 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Loader2,
+  Pause,
+  Play,
   Quote,
   Share2,
   Swords,
+  Volume2,
   XCircle,
 } from "lucide-react";
-import type { RadarCardData, SupportedLanguage } from "@/lib/types";
+import { buildSarvamHeaders } from "@/lib/byok";
+import type { PersonaId, RadarCardData, SupportedLanguage } from "@/lib/types";
 
 interface RadarCardProps {
   bookTitle: string;
   author: string;
   chapterLabel: string;
   language: SupportedLanguage;
+  persona?: PersonaId;
   radar: RadarCardData;
   onRematch?: () => void;
   isRematching?: boolean;
@@ -68,12 +74,65 @@ export function RadarCard({
   author,
   chapterLabel,
   language,
+  persona = "author",
   radar,
   onRematch,
   isRematching = false,
 }: RadarCardProps) {
   const [copied, setCopied] = useState(false);
   const [savingPng, setSavingPng] = useState(false);
+  const [debriefLoading, setDebriefLoading] = useState(false);
+  const [debriefPlaying, setDebriefPlaying] = useState(false);
+  const [debriefAudioSrc, setDebriefAudioSrc] = useState<string | null>(null);
+  const debriefAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const handleDebriefPlay = async () => {
+    if (debriefPlaying && debriefAudioRef.current) {
+      debriefAudioRef.current.pause();
+      setDebriefPlaying(false);
+      return;
+    }
+
+    if (debriefAudioSrc && debriefAudioRef.current) {
+      await debriefAudioRef.current.play().catch(() => {});
+      setDebriefPlaying(true);
+      return;
+    }
+
+    setDebriefLoading(true);
+    try {
+      const script = [
+        `You scored ${radar.score} out of 10 on ${bookTitle}.`,
+        `You nailed ${radar.nailedIt.concept}.`,
+        `Your blind spot was ${radar.blindSpot.concept}. ${radar.blindSpot.whyItMatters}`,
+        radar.blindSpot.quote ? `Remember this line: ${radar.blindSpot.quote}` : "",
+        `Key takeaway: ${radar.takeaways[0]}`,
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ text: script, language, persona }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { audioBase64?: string; audioMimeType?: string };
+      if (!data.audioBase64) return;
+      const src = `data:${data.audioMimeType || "audio/wav"};base64,${data.audioBase64}`;
+      setDebriefAudioSrc(src);
+      setTimeout(() => {
+        if (debriefAudioRef.current) {
+          void debriefAudioRef.current
+            .play()
+            .then(() => setDebriefPlaying(true))
+            .catch(() => {});
+        }
+      }, 60);
+    } finally {
+      setDebriefLoading(false);
+    }
+  };
 
   const dims = radar.dimensions ?? {
     recall: radar.score,
@@ -417,6 +476,44 @@ export function RadarCard({
           <p className="font-serif text-lg italic leading-snug text-[#18181B]">
             &ldquo;{radar.verdict}&rdquo;
           </p>
+
+          {/* 15s Audio Debrief via Bulbul v4 Flash */}
+          <div className="mt-3">
+            {debriefAudioSrc && (
+              <audio
+                ref={debriefAudioRef}
+                src={debriefAudioSrc}
+                preload="auto"
+                onPlay={() => setDebriefPlaying(true)}
+                onPause={() => setDebriefPlaying(false)}
+                onEnded={() => setDebriefPlaying(false)}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => void handleDebriefPlay()}
+              disabled={debriefLoading}
+              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#E7E3DA] bg-[#FAF9F6] px-3.5 text-xs font-medium text-[#18181B] transition-colors hover:border-[#18181B] hover:bg-white disabled:opacity-60"
+            >
+              {debriefLoading ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Generating 15s debrief…</span>
+                </>
+              ) : debriefPlaying ? (
+                <>
+                  <Pause className="h-3.5 w-3.5" />
+                  <span>Pause Blind-Spot Debrief</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-3.5 w-3.5 text-amber-700" />
+                  <Play className="h-3 w-3 fill-current" />
+                  <span>Listen to 15s Blind-Spot Debrief</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Mastery Dimensions */}

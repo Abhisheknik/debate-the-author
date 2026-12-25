@@ -1,4 +1,14 @@
-export type SupportedLanguage = "English" | "Hinglish" | "Hindi" | "Marathi";
+export type SupportedLanguage =
+  | "English"
+  | "Hinglish"
+  | "Hindi"
+  | "Marathi"
+  | "Tamil"
+  | "Telugu"
+  | "Bengali"
+  | "Kannada"
+  | "Gujarati"
+  | "Malayalam";
 
 export type PersonaId = "author" | "skeptic" | "kid";
 
@@ -6,8 +16,27 @@ export interface LanguageConfig {
   id: SupportedLanguage;
   label: string;
   nativeLabel: string;
-  bcp47: "en-IN" | "hi-IN" | "mr-IN";
-  ttsCode: "en-IN" | "hi-IN" | "mr-IN";
+  bcp47:
+    | "en-IN"
+    | "hi-IN"
+    | "mr-IN"
+    | "ta-IN"
+    | "te-IN"
+    | "bn-IN"
+    | "kn-IN"
+    | "gu-IN"
+    | "ml-IN";
+  ttsCode:
+    | "en-IN"
+    | "hi-IN"
+    | "mr-IN"
+    | "ta-IN"
+    | "te-IN"
+    | "bn-IN"
+    | "kn-IN"
+    | "gu-IN"
+    | "ml-IN";
+  v4Speakers: Record<PersonaId, string>;
   styleHint: string;
 }
 
@@ -28,7 +57,7 @@ export interface SampleChapter {
   readTime: string;
   excerpt: string;
   keyConcepts: string[];
-  sampleAnswers: Record<SupportedLanguage, string[]>;
+  sampleAnswers: Partial<Record<SupportedLanguage, string[]>> & { English: string[] };
 }
 
 export interface ApiTraceEntry {
@@ -165,6 +194,19 @@ export interface FinishResponse {
   traces: ApiTraceEntry[];
 }
 
+export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
+  "English",
+  "Hinglish",
+  "Hindi",
+  "Marathi",
+  "Tamil",
+  "Telugu",
+  "Bengali",
+  "Kannada",
+  "Gujarati",
+  "Malayalam",
+];
+
 export const LANGUAGE_CONFIGS: Record<SupportedLanguage, LanguageConfig> = {
   English: {
     id: "English",
@@ -172,6 +214,11 @@ export const LANGUAGE_CONFIGS: Record<SupportedLanguage, LanguageConfig> = {
     nativeLabel: "EN",
     bcp47: "en-IN",
     ttsCode: "en-IN",
+    v4Speakers: {
+      author: "shubh_en_audiobook",
+      skeptic: "simran_en_conversation",
+      kid: "nupur_en_kids",
+    },
     styleHint: "Clear, crisp Indian English.",
   },
   Hinglish: {
@@ -180,8 +227,13 @@ export const LANGUAGE_CONFIGS: Record<SupportedLanguage, LanguageConfig> = {
     nativeLabel: "हिंग्लिश",
     bcp47: "hi-IN",
     ttsCode: "hi-IN",
+    v4Speakers: {
+      author: "shubh_enhi_companion",
+      skeptic: "simran_enhi_companion",
+      kid: "ishita_enhi_companion",
+    },
     styleHint:
-      "Natural urban Hinglish code-mix: English concepts mixed smoothly with conversational Hindi. Write Hindi words in Devanagari or natural Hinglish that sounds sharp when spoken aloud.",
+      "Natural urban Hinglish code-mix: English concepts mixed smoothly with conversational Hindi that sounds sharp when spoken aloud.",
   },
   Hindi: {
     id: "Hindi",
@@ -189,6 +241,11 @@ export const LANGUAGE_CONFIGS: Record<SupportedLanguage, LanguageConfig> = {
     nativeLabel: "हिंदी",
     bcp47: "hi-IN",
     ttsCode: "hi-IN",
+    v4Speakers: {
+      author: "kabir_hi_conversational",
+      skeptic: "shreya_hi_conversational",
+      kid: "kunal_hi_kids",
+    },
     styleHint: "Natural, crisp spoken Hindi in Devanagari script. Keep well-known book terms clear.",
   },
   Marathi: {
@@ -197,7 +254,90 @@ export const LANGUAGE_CONFIGS: Record<SupportedLanguage, LanguageConfig> = {
     nativeLabel: "मराठी",
     bcp47: "mr-IN",
     ttsCode: "mr-IN",
+    v4Speakers: {
+      author: "soham_mr_narration",
+      skeptic: "ishita_mr_conversational",
+      kid: "rupali_mr_stories",
+    },
     styleHint: "Natural, conversational Marathi in Devanagari script.",
+  },
+  Tamil: {
+    id: "Tamil",
+    label: "Tamil",
+    nativeLabel: "தமிழ்",
+    bcp47: "ta-IN",
+    ttsCode: "ta-IN",
+    v4Speakers: {
+      author: "vijay_ta_narration",
+      skeptic: "meenakshi_ta_narration",
+      kid: "nila_ta_customer",
+    },
+    styleHint: "Natural, clear conversational Tamil script.",
+  },
+  Telugu: {
+    id: "Telugu",
+    label: "Telugu",
+    nativeLabel: "తెలుగు",
+    bcp47: "te-IN",
+    ttsCode: "te-IN",
+    v4Speakers: {
+      author: "tarun_te_narration",
+      skeptic: "kavitha_te_conversation",
+      kid: "lavanya_te_narration",
+    },
+    styleHint: "Natural, clear conversational Telugu script.",
+  },
+  Bengali: {
+    id: "Bengali",
+    label: "Bengali",
+    nativeLabel: "বাংলা",
+    bcp47: "bn-IN",
+    ttsCode: "bn-IN",
+    v4Speakers: {
+      author: "arnab_bn_conversation",
+      skeptic: "roopa_bn_conversational",
+      kid: "bimal_bn_suspense",
+    },
+    styleHint: "Natural, conversational Bengali script.",
+  },
+  Kannada: {
+    id: "Kannada",
+    label: "Kannada",
+    nativeLabel: "ಕನ್ನಡ",
+    bcp47: "kn-IN",
+    ttsCode: "kn-IN",
+    v4Speakers: {
+      author: "chetan_kn_conversation",
+      skeptic: "chaitra_kn_conversation",
+      kid: "hamsa_kn_narration",
+    },
+    styleHint: "Natural, clear conversational Kannada script.",
+  },
+  Gujarati: {
+    id: "Gujarati",
+    label: "Gujarati",
+    nativeLabel: "ગુજરાતી",
+    bcp47: "gu-IN",
+    ttsCode: "gu-IN",
+    v4Speakers: {
+      author: "bhavik_gu_conversation",
+      skeptic: "pooja_gu_conversational",
+      kid: "pooja_gu_customer",
+    },
+    styleHint: "Natural, conversational Gujarati script.",
+  },
+  Malayalam: {
+    id: "Malayalam",
+    label: "Malayalam",
+    nativeLabel: "മലയാളം",
+    bcp47: "ml-IN",
+    ttsCode: "ml-IN",
+    v4Speakers: {
+      author: "midhun_ml_companion",
+      skeptic: "anagha_ml_companion",
+      kid: "nimisha_ml_companion",
+    },
+    styleHint: "Natural, conversational Malayalam script.",
   },
 };
 

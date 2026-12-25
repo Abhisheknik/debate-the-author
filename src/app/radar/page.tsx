@@ -156,6 +156,7 @@ function RadarPageContent() {
           author={snapshot.author}
           chapterLabel={snapshot.chapterLabel}
           language={snapshot.language}
+          persona={snapshot.persona}
           radar={snapshot.radar}
           onRematch={() => void handleRematch()}
           isRematching={isRematching}

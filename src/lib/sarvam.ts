@@ -289,7 +289,7 @@ export async function synthesizeWithBulbul(params: {
       trace: {
         step: "bulbul",
         label: "Bulbul TTS",
-        model: "bulbul:v3",
+        model: "bulbul:v4-flash",
         mode: "fallback",
         latencyMs: Date.now() - started,
         detail: "Demo mode (set SARVAM_TTS_API_KEY or SARVAM_API_KEY)",
@@ -297,15 +297,17 @@ export async function synthesizeWithBulbul(params: {
     };
   }
 
+  const v4Speaker = langConfig.v4Speakers[params.persona] ?? personaConfig.speaker;
+  type TtsSpeaker = Parameters<SarvamAIClient["textToSpeech"]["convert"]>[0]["speaker"];
+
   try {
     const client = getSarvamClient("tts", params.apiKeyOverride);
     const res = await client.textToSpeech.convert({
       text: params.text.slice(0, 2000),
       language_code: langConfig.ttsCode,
-      model: "bulbul:v3",
-      speaker: personaConfig.speaker,
+      model: "bulbul:v4-flash",
+      speaker: v4Speaker as TtsSpeaker,
       pace: personaConfig.pace,
-      pitch: personaConfig.pitch,
       enable_preprocessing: true,
     });
 
@@ -316,25 +318,52 @@ export async function synthesizeWithBulbul(params: {
       trace: {
         step: "bulbul",
         label: "Bulbul TTS",
-        model: `bulbul:v3 (${personaConfig.speaker})`,
+        model: `bulbul:v4-flash (${v4Speaker})`,
         mode: audioBase64 ? "live" : "fallback",
         latencyMs: Date.now() - started,
         detail: audioBase64 ? `${Math.round(audioBase64.length / 1024)} KB wav` : "No audio returned",
       },
     };
-  } catch (err) {
-    return {
-      audioBase64: undefined,
-      mimeType: "audio/wav",
-      trace: {
-        step: "bulbul",
-        label: "Bulbul TTS",
+  } catch (v4Err) {
+    // Graceful fallback to bulbul:v3 if v4-flash rejects a speaker/region
+    try {
+      const client = getSarvamClient("tts", params.apiKeyOverride);
+      const res = await client.textToSpeech.convert({
+        text: params.text.slice(0, 2000),
+        language_code: langConfig.ttsCode,
         model: "bulbul:v3",
-        mode: "fallback",
-        latencyMs: Date.now() - started,
-        detail: err instanceof Error ? err.message.slice(0, 60) : "TTS fallback",
-      },
-    };
+        speaker: personaConfig.speaker,
+        pace: personaConfig.pace,
+        pitch: personaConfig.pitch,
+        enable_preprocessing: true,
+      });
+      const audioBase64 = res.audios?.[0];
+      return {
+        audioBase64,
+        mimeType: "audio/wav",
+        trace: {
+          step: "bulbul",
+          label: "Bulbul TTS",
+          model: `bulbul:v3 (${personaConfig.speaker})`,
+          mode: audioBase64 ? "live" : "fallback",
+          latencyMs: Date.now() - started,
+          detail: audioBase64 ? `${Math.round(audioBase64.length / 1024)} KB wav` : "No audio returned",
+        },
+      };
+    } catch {
+      return {
+        audioBase64: undefined,
+        mimeType: "audio/wav",
+        trace: {
+          step: "bulbul",
+          label: "Bulbul TTS",
+          model: "bulbul:v4-flash",
+          mode: "fallback",
+          latencyMs: Date.now() - started,
+          detail: v4Err instanceof Error ? v4Err.message.slice(0, 60) : "TTS fallback",
+        },
+      };
+    }
   }
 }
 

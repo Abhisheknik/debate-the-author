@@ -13,6 +13,7 @@ import {
   KeyRound,
   Loader2,
   Mic,
+  Scale,
   Sparkles,
   Swords,
   X,
@@ -30,13 +31,14 @@ import { SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
   LANGUAGE_CONFIGS,
   PERSONA_CONFIGS,
+  SUPPORTED_LANGUAGES,
   type BookshelfEntry,
   type CreateSessionResponse,
   type PersonaId,
   type SupportedLanguage,
 } from "@/lib/types";
 
-const LANGUAGES: SupportedLanguage[] = ["English", "Hinglish", "Hindi", "Marathi"];
+const LANGUAGES: SupportedLanguage[] = SUPPORTED_LANGUAGES;
 const PERSONAS: PersonaId[] = ["author", "skeptic", "kid"];
 
 const SESSION_STORAGE_KEY = "dta_active_session";
@@ -55,36 +57,52 @@ export default function HomePage() {
 
   const [selectedSampleId, setSelectedSampleId] = useState<string>(SAMPLE_CHAPTERS[0].id);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [pasteMode, setPasteMode] = useState(false);
+  const [pastedTitle, setPastedTitle] = useState("");
+  const [pastedText, setPastedText] = useState("");
   const [language, setLanguage] = useState<SupportedLanguage>("Hinglish");
   const [persona, setPersona] = useState<PersonaId>("author");
   const [showApiFlow, setShowApiFlow] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [loadingStepIdx, setLoadingStepIdx] = useState(0);
   const [bookshelf, setBookshelf] = useState<BookshelfEntry[]>([]);
+  const [renderedAtMs, setRenderedAtMs] = useState(0);
   const [userApiKey, setUserApiKeyState] = useState("");
-  const [freeRemaining, setFreeRemaining] = useState(MAX_FREE_DEBATES);
+  const [freeRemaining, setFreeRemaining] = useState<number | null>(null);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Load saved past debates, BYOK key, and remaining free credits
   useEffect(() => {
-    try {
-      const savedKey = getUserApiKey();
-      const remaining = getFreeDebatesRemaining();
-      queueMicrotask(() => {
-        setUserApiKeyState(savedKey);
-        setFreeRemaining(remaining);
-      });
-      const raw = localStorage.getItem(BOOKSHELF_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as BookshelfEntry[];
-      if (Array.isArray(parsed)) {
-        queueMicrotask(() => setBookshelf(parsed.slice(0, 5)));
+    const syncClientState = () => {
+      try {
+        const savedKey = getUserApiKey();
+        const remaining = getFreeDebatesRemaining();
+        const now = Date.now();
+        queueMicrotask(() => {
+          setUserApiKeyState(savedKey);
+          setFreeRemaining(remaining);
+          setRenderedAtMs(now);
+        });
+        const raw = localStorage.getItem(BOOKSHELF_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as BookshelfEntry[];
+        if (Array.isArray(parsed)) {
+          queueMicrotask(() => setBookshelf(parsed.slice(0, 5)));
+        }
+      } catch {
+        // Ignore corrupt localStorage
       }
-    } catch {
-      // Ignore corrupt localStorage
-    }
+    };
+
+    syncClientState();
+    window.addEventListener("pageshow", syncClientState);
+    window.addEventListener("focus", syncClientState);
+    return () => {
+      window.removeEventListener("pageshow", syncClientState);
+      window.removeEventListener("focus", syncClientState);
+    };
   }, []);
 
   const handleSaveUserKey = (nextKey: string) => {
@@ -139,9 +157,16 @@ export default function HomePage() {
   };
 
   const handleStartDebate = async () => {
-    if (!userApiKey && freeRemaining <= 0) {
+    const currentRemaining = getFreeDebatesRemaining();
+    setFreeRemaining(currentRemaining);
+    if (!userApiKey && currentRemaining <= 0) {
       setLimitReached(true);
       setKeyModalOpen(true);
+      return;
+    }
+
+    if (pasteMode && pastedText.trim().length < 40) {
+      setError("Paste at least a short paragraph (40+ characters) from your book or notes.");
       return;
     }
 
@@ -154,7 +179,7 @@ export default function HomePage() {
 
     try {
       let response: Response;
-      if (uploadedFile) {
+      if (uploadedFile && !pasteMode) {
         const formData = new FormData();
         formData.append("file", uploadedFile);
         formData.append("language", language);
@@ -163,6 +188,20 @@ export default function HomePage() {
           method: "POST",
           headers: buildSarvamHeaders(),
           body: formData,
+          signal: controller.signal,
+        });
+      } else if (pasteMode) {
+        response = await fetch("/api/sessions", {
+          method: "POST",
+          headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            title: pastedTitle.trim() || "My Reading Notes",
+            author: "Pasted Excerpt",
+            chapterLabel: "Custom Notes",
+            sourceText: pastedText.trim(),
+            language,
+            persona,
+          }),
           signal: controller.signal,
         });
       } else {
@@ -178,7 +217,17 @@ export default function HomePage() {
         });
       }
 
-      const data = (await response.json()) as CreateSessionResponse & { error?: string };
+      const data = (await response.json()) as CreateSessionResponse & {
+        error?: string;
+        code?: string;
+      };
+      if (response.status === 402 || data.code === "FREE_LIMIT_REACHED") {
+        setFreeRemaining(0);
+        setLimitReached(true);
+        setKeyModalOpen(true);
+        setIsStarting(false);
+        return;
+      }
       if (!response.ok) {
         throw new Error(data.error || "Could not start the debate.");
       }
@@ -212,7 +261,9 @@ export default function HomePage() {
   };
 
   const handleRematch = async (entry: BookshelfEntry) => {
-    if (!userApiKey && freeRemaining <= 0) {
+    const currentRemaining = getFreeDebatesRemaining();
+    setFreeRemaining(currentRemaining);
+    if (!userApiKey && currentRemaining <= 0) {
       setLimitReached(true);
       setKeyModalOpen(true);
       return;
@@ -289,7 +340,13 @@ export default function HomePage() {
             }`}
           >
             <KeyRound className="h-3 w-3" />
-            <span>{userApiKey ? "Your Key" : `${freeRemaining}/${MAX_FREE_DEBATES} free`}</span>
+            <span>
+              {userApiKey
+                ? "Your Key"
+                : freeRemaining === null
+                ? "Credits"
+                : `${freeRemaining}/${MAX_FREE_DEBATES} free`}
+            </span>
           </button>
 
           <button
@@ -320,47 +377,98 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="flex flex-1 flex-col gap-5 px-5 pt-5 pb-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:px-8 lg:pt-8 lg:pb-8">
-        {/* Left Column on Desktop: Hero + Chapter Source */}
-        <div className="flex flex-col gap-5 lg:col-span-7">
-        {/* Hero */}
-        <section>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#52525B]">
-            3-Minute Active Recall
-          </p>
-          <h1 className="mt-1.5 font-serif text-[28px] font-medium leading-[1.15] tracking-tight text-[#18181B] lg:text-[38px]">
-            Stop forgetting what you read.
-          </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
-            Snap a book page or pick a chapter. Defend what you understood in 3 crisp voice turns.
-          </p>
+      {/* Full-Width Editorial Hero Band */}
+      <section className="animate-soft-fade border-b border-[#E7E3DA] bg-[#FCFBF8] px-5 pt-6 pb-5 lg:px-8 lg:pt-8 lg:pb-7">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-900">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
+              <span>Sarvam AI · Read More Books</span>
+            </div>
+            <h1 className="mt-3 font-serif text-[30px] font-medium leading-[1.1] tracking-tight text-[#18181B] sm:text-[36px] lg:text-[44px]">
+              Don&apos;t just summarize books.{" "}
+              <span className="italic text-amber-800">Debate the Author.</span>
+            </h1>
+            <p className="mt-2.5 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
+              Summaries feel smart and fade in 48 hours. Defend what you read out loud in 3 turns — and catch the exact line from the page you missed.
+            </p>
+          </div>
 
+          <a
+            href="#start-debate"
+            className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-[#18181B] bg-[#18181B] px-4 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A] lg:self-end"
+          >
+            <span>Try a 3-min debate</span>
+            <span aria-hidden="true">↓</span>
+          </a>
+        </div>
+
+        {/* 3-Stat Proof Bar */}
+        <div className="mt-5 grid grid-cols-3 gap-2.5 lg:max-w-xl">
+          <div className="paper-card rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
+            <p className="font-serif text-lg font-semibold leading-none text-[#18181B] tabular-nums">
+              ~50%
+            </p>
+            <p className="mt-1 text-[10px] leading-tight text-[#52525B]">
+              Better retention
+            </p>
+          </div>
+          <div className="paper-card rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
+            <p className="font-serif text-lg font-semibold leading-none text-[#18181B] tabular-nums">
+              10
+            </p>
+            <p className="mt-1 text-[10px] leading-tight text-[#52525B]">
+              Indian languages
+            </p>
+          </div>
+          <div className="paper-card rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
+            <p className="font-serif text-lg font-semibold leading-none text-[#18181B] tabular-nums">
+              4
+            </p>
+            <p className="mt-1 text-[10px] leading-tight text-[#52525B]">
+              Sarvam AI APIs
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Live Workspace Directly Below */}
+      <main
+        id="start-debate"
+        className="flex flex-1 scroll-mt-4 flex-col gap-5 px-5 pt-5 pb-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:px-8 lg:pt-7 lg:pb-8"
+      >
+        {/* Left Column on Desktop: 3-Step Strip + Chapter Source + Why This Exists */}
+        <div className="flex flex-col gap-5 lg:col-span-7">
           {/* 3-Step Visual Explainer */}
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white/80 px-2.5 py-2">
-              <Camera className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="paper-card flex items-center gap-2.5 rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+                <Camera className="h-3.5 w-3.5" />
+              </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold text-[#18181B]">1. Snap</p>
-                <p className="truncate text-[9px] text-[#52525B]">Page or PDF</p>
+                <p className="text-[11px] font-semibold text-[#18181B]">1. Snap</p>
+                <p className="truncate text-[10px] text-[#52525B]">Page or PDF</p>
               </div>
             </div>
-            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white/80 px-2.5 py-2">
-              <Mic className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+            <div className="paper-card flex items-center gap-2.5 rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+                <Mic className="h-3.5 w-3.5" />
+              </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold text-[#18181B]">2. Speak</p>
-                <p className="truncate text-[9px] text-[#52525B]">3 voice turns</p>
+                <p className="text-[11px] font-semibold text-[#18181B]">2. Speak</p>
+                <p className="truncate text-[10px] text-[#52525B]">3 voice turns</p>
               </div>
             </div>
-            <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white/80 px-2.5 py-2">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#18181B]" />
+            <div className="paper-card flex items-center gap-2.5 rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
+                <Sparkles className="h-3.5 w-3.5" />
+              </div>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold text-[#18181B]">3. Radar</p>
-                <p className="truncate text-[9px] text-[#52525B]">Find blind spots</p>
+                <p className="text-[11px] font-semibold text-[#18181B]">3. Radar</p>
+                <p className="truncate text-[10px] text-[#52525B]">Find blind spots</p>
               </div>
             </div>
           </div>
-        </section>
 
         {/* Source Picker: Camera / PDF or Sample Chapters */}
         <section className="flex flex-col gap-2.5">
@@ -368,18 +476,59 @@ export default function HomePage() {
             <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
               1. Chapter Source
             </label>
-            {uploadedFile && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={clearUploadedFile}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525B] hover:text-[#18181B]"
+                onClick={() => {
+                  setPasteMode((v) => !v);
+                  setError(null);
+                }}
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                  pasteMode
+                    ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
+                    : "border-[#E7E3DA] bg-white text-[#52525B] hover:border-[#CFC9BC]"
+                }`}
               >
-                <X className="h-3 w-3" />
-                Remove file
+                {pasteMode ? "Back to Snap" : "Paste notes"}
               </button>
-            )}
+              {uploadedFile && !pasteMode && (
+                <button
+                  type="button"
+                  onClick={clearUploadedFile}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525B] hover:text-[#18181B]"
+                >
+                  <X className="h-3 w-3" />
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
 
+          {pasteMode ? (
+            <div className="paper-card flex flex-col gap-2.5 rounded-xl border border-[#18181B]/25 bg-white p-3.5">
+              <input
+                type="text"
+                value={pastedTitle}
+                onChange={(e) => setPastedTitle(e.target.value)}
+                placeholder="Book or article title (optional)"
+                className="min-h-[40px] w-full rounded-lg border border-[#E7E3DA] bg-[#FAF9F6] px-3 text-xs text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#18181B] focus:outline-none"
+              />
+              <textarea
+                rows={4}
+                value={pastedText}
+                onChange={(e) => {
+                  setPastedText(e.target.value);
+                  setError(null);
+                }}
+                placeholder="Paste a Kindle highlight, Notion note, or chapter excerpt here (40+ chars)…"
+                className="w-full resize-none rounded-lg border border-[#E7E3DA] bg-[#FAF9F6] px-3 py-2 text-xs leading-relaxed text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#18181B] focus:outline-none"
+              />
+              <p className="text-[10px] text-[#71717A]">
+                Skips OCR — starts in ~2 seconds directly with Sarvam 105B &amp; Bulbul.
+              </p>
+            </div>
+          ) : (
+          <>
           <input
             ref={fileInputRef}
             type="file"
@@ -430,9 +579,10 @@ export default function HomePage() {
             <span className="h-px flex-1 bg-[#E5E7EB]" />
           </div>
 
-          <div className="flex flex-col gap-2">
-            {SAMPLE_CHAPTERS.map((chapter) => {
+          <div className="flex flex-col gap-2.5">
+            {SAMPLE_CHAPTERS.map((chapter, idx) => {
               const selected = !uploadedFile && selectedSampleId === chapter.id;
+              const spineColor = idx === 0 ? "bg-amber-600" : "bg-emerald-700";
               return (
                 <button
                   key={chapter.id}
@@ -441,25 +591,36 @@ export default function HomePage() {
                     clearUploadedFile();
                     setSelectedSampleId(chapter.id);
                   }}
-                  className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all ${
+                  className={`group relative flex w-full items-start justify-between gap-3 overflow-hidden rounded-xl border pl-4 pr-3.5 py-3.5 text-left transition-all ${
                     selected
-                      ? "border-[#18181B] bg-white shadow-[0_1px_0_0_#18181B]"
-                      : "border-[#E5E7EB] bg-white/70 hover:border-[#D4D4D8]"
+                      ? "paper-card border-[#18181B] bg-white ring-1 ring-[#18181B]"
+                      : "border-[#E7E3DA] bg-white/80 hover:border-[#CFC9BC] hover:bg-white"
                   }`}
                 >
+                  <span
+                    className={`absolute inset-y-0 left-0 w-1 transition-opacity ${spineColor} ${
+                      selected ? "opacity-100" : "opacity-45 group-hover:opacity-80"
+                    }`}
+                    aria-hidden="true"
+                  />
                   <div className="min-w-0">
-                    <p className="font-serif text-[16px] font-medium leading-tight text-[#18181B]">
+                    <p className="font-serif text-[17px] font-medium leading-tight text-[#18181B]">
                       {chapter.title}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#52525B]">
                       {chapter.author} · {chapter.chapterLabel}
                     </p>
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-[10px] font-medium text-[#71717A]">
+                      <span>{chapter.keyConcepts.length} core ideas</span>
+                      <span>·</span>
+                      <span>{chapter.readTime}</span>
+                    </p>
                   </div>
                   <span
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                    className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                       selected
                         ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
-                        : "border-[#D4D4D8] bg-transparent"
+                        : "border-[#D4D4D8] bg-transparent group-hover:border-[#71717A]"
                     }`}
                   >
                     {selected && <Check className="h-3 w-3" />}
@@ -468,6 +629,58 @@ export default function HomePage() {
               );
             })}
           </div>
+          </>
+          )}
+        </section>
+
+        {/* Judge Explainer: Why Active Recall Beats Summaries */}
+        <section className="paper-card overflow-hidden rounded-2xl border border-[#E7E3DA] bg-white">
+          <div className="border-b border-[#E7E3DA] bg-[#FCFBF8] px-4 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#52525B]">
+              Why This Exists · The Shift
+            </p>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-[#E7E3DA]">
+            <div className="p-3.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+                Old Way · Summaries
+              </p>
+              <p className="mt-1 text-xs font-medium text-[#52525B]">
+                Read 5 bullet points passively.
+              </p>
+              <p className="mt-1 text-[10px] leading-snug text-[#71717A]">
+                Feels productive, creates an illusion of competence — forgotten in days.
+              </p>
+            </div>
+            <div className="bg-amber-50/45 p-3.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">
+                Debate the Author
+              </p>
+              <p className="mt-1 text-xs font-semibold text-[#18181B]">
+                Defend the idea out loud in 3 turns.
+              </p>
+              <p className="mt-1 text-[10px] leading-snug text-amber-950/80">
+                Active recall yields ~50% higher 1-week retention (Roediger &amp; Karpicke, 2006).
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E7E3DA] bg-[#FAF9F6] px-4 py-2.5 text-[10px] text-[#52525B]">
+            <span className="mr-1 font-semibold uppercase tracking-wider text-[#18181B]">
+              4 Sarvam APIs:
+            </span>
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+              Document AI
+            </span>
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+              Saaras codemix
+            </span>
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+              105B
+            </span>
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+              Bulbul v4 Flash
+            </span>
+          </div>
         </section>
         </div>
 
@@ -475,10 +688,15 @@ export default function HomePage() {
         <div className="flex flex-col gap-5 lg:col-span-5 lg:rounded-2xl lg:border lg:border-[#E5E7EB] lg:bg-white/75 lg:p-6">
         {/* Language Picker */}
         <section className="flex flex-col gap-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-            2. Debate Language
-          </label>
-          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-[#E5E7EB] bg-white p-1">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+              2. Debate Language
+            </label>
+            <span className="text-[10px] font-medium text-[#71717A]">
+              bulbul:v4-flash
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5 rounded-xl border border-[#E7E3DA] bg-white p-1.5">
             {LANGUAGES.map((lang) => {
               const active = language === lang;
               const cfg = LANGUAGE_CONFIGS[lang];
@@ -516,63 +734,100 @@ export default function HomePage() {
             {PERSONAS.map((pid) => {
               const p = PERSONA_CONFIGS[pid];
               const active = persona === pid;
+              const Icon = pid === "author" ? BookOpen : pid === "skeptic" ? Scale : Sparkles;
               return (
                 <button
                   key={pid}
                   type="button"
                   onClick={() => setPersona(pid)}
-                  className={`flex min-h-[72px] flex-col justify-between rounded-xl border p-2.5 text-left transition-all ${
+                  className={`flex min-h-[86px] flex-col justify-between rounded-xl border p-2.5 text-left transition-all ${
                     active
-                      ? "border-[#18181B] bg-white shadow-[0_1px_0_0_#18181B]"
-                      : "border-[#E5E7EB] bg-white/70 hover:border-[#D4D4D8]"
+                      ? "paper-card border-[#18181B] bg-white ring-1 ring-[#18181B]"
+                      : "border-[#E7E3DA] bg-white/75 hover:border-[#CFC9BC] hover:bg-white"
                   }`}
                 >
-                  <span className="text-xs font-semibold leading-tight text-[#18181B]">
-                    {p.name}
-                  </span>
-                  <span className="mt-1 text-[10px] leading-snug text-[#52525B]">
-                    {p.tagline}
-                  </span>
+                  <div
+                    className={`flex h-6 w-6 items-center justify-center rounded-md ${
+                      active ? "bg-[#18181B] text-[#FAF9F6]" : "bg-[#F4F1EA] text-[#52525B]"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+                  <div className="mt-2">
+                    <span className="block text-xs font-semibold leading-tight text-[#18181B]">
+                      {p.name}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] leading-snug text-[#52525B]">
+                      {p.tagline}
+                    </span>
+                  </div>
                 </button>
               );
             })}
           </div>
         </section>
-        {/* Bookshelf / Past Debates */}
-        {bookshelf.length > 0 && (
-          <section className="flex flex-col gap-2 pt-1">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-              <History className="h-3.5 w-3.5" />
-              <span>Your Bookshelf</span>
-            </div>
-            <div className="flex flex-col gap-2">
-              {bookshelf.map((entry) => (
-                <div
-                  key={`${entry.id}-${entry.completedAt}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-serif text-sm font-medium text-[#18181B]">
-                      {entry.bookTitle}
-                    </p>
-                    <p className="truncate text-[10px] text-[#52525B]">
-                      {entry.radar.score}/10 · Missed: {entry.radar.blindSpot.concept}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isStarting}
-                    onClick={() => void handleRematch(entry)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-50"
-                  >
-                    <Swords className="h-3 w-3" />
-                    <span>Rematch</span>
-                  </button>
+        {/* Bookshelf / Past Debates + Spaced Repetition */}
+        {bookshelf.length > 0 && (() => {
+          const avgScore = (
+            bookshelf.reduce((acc, e) => acc + e.radar.score, 0) / bookshelf.length
+          ).toFixed(1);
+          return (
+            <section className="flex flex-col gap-2 pt-1">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+                  <History className="h-3.5 w-3.5" />
+                  <span>Your Bookshelf</span>
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
+                <span className="text-[10px] font-medium text-[#71717A] tabular-nums">
+                  {bookshelf.length} debate{bookshelf.length === 1 ? "" : "s"} · avg {avgScore}/10
+                </span>
+              </div>
+              <div className="flex flex-col gap-2">
+                {bookshelf.map((entry) => {
+                  const ageDays =
+                    renderedAtMs > 0
+                      ? Math.floor(
+                          (renderedAtMs - new Date(entry.completedAt).getTime()) /
+                            (1000 * 60 * 60 * 24)
+                        )
+                      : 0;
+                  const isDue = ageDays >= 3 || entry.radar.score < 7;
+                  return (
+                    <div
+                      key={`${entry.id}-${entry.completedAt}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E3DA] bg-white px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate font-serif text-sm font-medium text-[#18181B]">
+                            {entry.bookTitle}
+                          </p>
+                          {isDue && (
+                            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-900">
+                              {ageDays >= 3 ? "Due" : "Review"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-[10px] text-[#52525B]">
+                          {entry.radar.score}/10 · Missed: {entry.radar.blindSpot.concept}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isStarting}
+                        onClick={() => void handleRematch(entry)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <Swords className="h-3 w-3" />
+                        <span>Rematch</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })()}
         </div>
       </main>
 
@@ -612,7 +867,7 @@ export default function HomePage() {
       <ApiKeyModal
         open={keyModalOpen}
         initialKey={userApiKey}
-        freeRemaining={freeRemaining}
+        freeRemaining={freeRemaining ?? MAX_FREE_DEBATES}
         limitReached={limitReached}
         onClose={() => setKeyModalOpen(false)}
         onSave={handleSaveUserKey}

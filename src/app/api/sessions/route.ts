@@ -10,28 +10,83 @@ import {
   synthesizeWithBulbul,
 } from "@/lib/sarvam";
 import { createSessionId, sessionStore } from "@/lib/store";
-import type {
-  ApiTraceEntry,
-  CreateSessionResponse,
-  DebateSession,
-  PersonaId,
-  SupportedLanguage,
+import {
+  SUPPORTED_LANGUAGES,
+  type ApiTraceEntry,
+  type CreateSessionResponse,
+  type DebateSession,
+  type PersonaId,
+  type SupportedLanguage,
 } from "@/lib/types";
 
 export const maxDuration = 60;
+const MAX_FREE_DEBATES = 3;
+const CREDITS_COOKIE_NAME = "dta_free_used";
 
-const VALID_LANGUAGES = new Set<SupportedLanguage>([
-  "English",
-  "Hinglish",
-  "Hindi",
-  "Marathi",
-]);
+// Lightweight per-IP sliding safeguard to deter Incognito abuse on public links.
+// For multi-region persistence at scale, swap with Upstash Redis / Vercel KV.
+const IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const IP_MAX_FREE_PER_WINDOW = 6;
+declare global {
+  var __dtaIpHits: Map<string, number[]> | undefined;
+}
+
+function getClientIp(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0].trim();
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function isIpRateLimited(ip: string): boolean {
+  if (!globalThis.__dtaIpHits) globalThis.__dtaIpHits = new Map();
+  const map = globalThis.__dtaIpHits;
+  const now = Date.now();
+  const recent = (map.get(ip) ?? []).filter((ts) => now - ts < IP_WINDOW_MS);
+  if (recent.length >= IP_MAX_FREE_PER_WINDOW) {
+    map.set(ip, recent);
+    return true;
+  }
+  return false;
+}
+
+function recordIpHit(ip: string): void {
+  if (!globalThis.__dtaIpHits) globalThis.__dtaIpHits = new Map();
+  const map = globalThis.__dtaIpHits;
+  const now = Date.now();
+  const recent = (map.get(ip) ?? []).filter((ts) => now - ts < IP_WINDOW_MS);
+  recent.push(now);
+  map.set(ip, recent);
+}
+
+function readFreeUsedCookie(req: Request): number {
+  const cookieHeader = req.headers.get("cookie") ?? "";
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${CREDITS_COOKIE_NAME}=(\\d+)`));
+  if (!match) return 0;
+  const n = Number.parseInt(match[1], 10);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+const VALID_LANGUAGES = new Set<SupportedLanguage>(SUPPORTED_LANGUAGES);
 const VALID_PERSONAS = new Set<PersonaId>(["author", "skeptic", "kid"]);
 
 export async function POST(req: Request) {
   try {
     const contentType = req.headers.get("content-type") ?? "";
     const userApiKey = extractUserApiKey(req);
+    const freeUsed = readFreeUsedCookie(req);
+    const clientIp = getClientIp(req);
+
+    // Enforce free demo credit limit server-side (cookie + per-IP safeguard) when no BYOK key is supplied
+    if (!userApiKey && (freeUsed >= MAX_FREE_DEBATES || isIpRateLimited(clientIp))) {
+      return NextResponse.json(
+        {
+          error: `You have used all ${MAX_FREE_DEBATES} free demo debates. Add your own Sarvam AI API key to continue.`,
+          code: "FREE_LIMIT_REACHED",
+        },
+        { status: 402 }
+      );
+    }
+
     let language: SupportedLanguage = "English";
     let persona: PersonaId = "author";
     let sampleId: string | undefined;
@@ -248,7 +303,18 @@ export async function POST(req: Request) {
       traces,
     };
 
-    return NextResponse.json(payload, { status: 201 });
+    const res = NextResponse.json(payload, { status: 201 });
+    if (!userApiKey) {
+      recordIpHit(clientIp);
+      const nextUsed = freeUsed + 1;
+      res.cookies.set(CREDITS_COOKIE_NAME, String(nextUsed), {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+        sameSite: "lax",
+        httpOnly: false,
+      });
+    }
+    return res;
   } catch (err) {
     console.error("[POST /api/sessions] error:", err);
     return NextResponse.json(

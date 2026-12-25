@@ -57,6 +57,7 @@ export async function POST(
     const userApiKey = extractUserApiKey(req);
     const traces: ApiTraceEntry[] = [];
     let userText = "";
+    let deferTts = false;
     let snapshot: Partial<DebateSession> | undefined;
     let audioFile: File | null = null;
     const contentType = req.headers.get("content-type") ?? "";
@@ -64,6 +65,7 @@ export async function POST(
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
       const rawSnapshot = formData.get("sessionSnapshot");
+      deferTts = formData.get("deferTts") === "true";
       if (typeof rawSnapshot === "string" && rawSnapshot.trim()) {
         try {
           snapshot = JSON.parse(rawSnapshot) as Partial<DebateSession>;
@@ -90,9 +92,11 @@ export async function POST(
     } else {
       const body = (await req.json()) as {
         text?: string;
+        deferTts?: boolean;
         sessionSnapshot?: Partial<DebateSession>;
       };
       snapshot = body.sessionSnapshot;
+      deferTts = Boolean(body.deferTts);
       userText = (body.text ?? "").trim();
       traces.push({
         step: "saaras",
@@ -247,21 +251,27 @@ export async function POST(
         });
       }
 
-      const ttsRes = await synthesizeWithBulbul({
-        text: replyText,
-        language: session.language,
-        persona: session.persona,
-        apiKeyOverride: userApiKey,
-      });
-      if (ttsRes.trace.mode === "fallback") session.usedFallback = true;
-      traces.push(ttsRes.trace);
+      let audioBase64: string | undefined;
+      let audioMimeType = "audio/wav";
+      if (!deferTts) {
+        const ttsRes = await synthesizeWithBulbul({
+          text: replyText,
+          language: session.language,
+          persona: session.persona,
+          apiKeyOverride: userApiKey,
+        });
+        if (ttsRes.trace.mode === "fallback") session.usedFallback = true;
+        traces.push(ttsRes.trace);
+        audioBase64 = ttsRes.audioBase64;
+        audioMimeType = ttsRes.mimeType;
+      }
 
       aiTurn = {
         turnNumber: nextTurnNumber,
         role: "ai",
         text: replyText,
-        audioBase64: ttsRes.audioBase64,
-        audioMimeType: ttsRes.mimeType,
+        audioBase64,
+        audioMimeType,
         createdAt: new Date().toISOString(),
         traces,
       };

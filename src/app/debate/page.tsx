@@ -105,6 +105,47 @@ function DebateRoomContent() {
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
   };
 
+  const fetchTurnAudioAsync = async (target: ClientSessionSnapshot, aiTurn: DebateTurn) => {
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          text: aiTurn.text,
+          language: target.language,
+          persona: target.persona,
+        }),
+      });
+      if (!res.ok) return;
+      const ttsData = (await res.json()) as {
+        audioBase64?: string;
+        audioMimeType?: string;
+        trace?: ApiTraceEntry;
+      };
+      if (!ttsData.audioBase64) return;
+      setSession((prev) => {
+        if (!prev || prev.id !== target.id) return prev;
+        const patched: ClientSessionSnapshot = {
+          ...prev,
+          turns: prev.turns.map((t) =>
+            t.role === "ai" && t.turnNumber === aiTurn.turnNumber
+              ? {
+                  ...t,
+                  audioBase64: ttsData.audioBase64,
+                  audioMimeType: ttsData.audioMimeType || "audio/wav",
+                }
+              : t
+          ),
+          traces: ttsData.trace ? [...prev.traces, ttsData.trace] : prev.traces,
+        };
+        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(patched));
+        return patched;
+      });
+    } catch {
+      // Keep browser speech fallback if async TTS fails
+    }
+  };
+
   const handleTurnResponse = async (data: TurnResponse, base: ClientSessionSnapshot) => {
     const updatedTurns = [...base.turns, data.userTurn];
     if (data.aiTurn) updatedTurns.push(data.aiTurn);
@@ -120,6 +161,10 @@ function DebateRoomContent() {
     };
     persistSnapshot(updated);
 
+    if (data.aiTurn && !data.aiTurn.audioBase64) {
+      void fetchTurnAudioAsync(updated, data.aiTurn);
+    }
+
     if (updated.status === "ready_to_finish") {
       await handleFinishDebate(updated);
     }
@@ -133,6 +178,7 @@ function DebateRoomContent() {
     try {
       const formData = new FormData();
       formData.append("audio", blob, "answer.webm");
+      formData.append("deferTts", "true");
       formData.append("sessionSnapshot", JSON.stringify(buildCompactSnapshot(session)));
       const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/turn`, {
         method: "POST",
@@ -157,13 +203,15 @@ function DebateRoomContent() {
     try {
       const sample = getSampleChapterById(session.sampleId ?? "") ?? SAMPLE_CHAPTERS[0];
       const idx = Math.min(session.userTurnsCompleted, 2);
-      const sampleText = sample.sampleAnswers[session.language][idx] ?? sample.sampleAnswers.English[idx];
+      const sampleText =
+        sample.sampleAnswers[session.language]?.[idx] ?? sample.sampleAnswers.English[idx];
 
       const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}/turn`, {
         method: "POST",
         headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           text: sampleText,
+          deferTts: true,
           sessionSnapshot: buildCompactSnapshot(session),
         }),
       });
@@ -328,18 +376,25 @@ function DebateRoomContent() {
       <main className="flex flex-1 flex-col gap-4 px-5 pt-5 pb-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:px-8 lg:pt-8">
         <div className="flex flex-col gap-4 lg:col-span-7">
         {/* Book metadata */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB]/80 pb-3">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E7E3DA] pb-3">
           <div className="min-w-0">
-            <p className="truncate font-serif text-base font-medium text-[#18181B]">
+            <p className="truncate font-serif text-lg font-medium text-[#18181B]">
               {session.bookTitle}
             </p>
             <p className="truncate text-[11px] text-[#52525B]">
               {session.author} · {session.language}
             </p>
           </div>
-          <span className="shrink-0 rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 text-[11px] font-medium text-[#18181B]">
-            {personaConfig.name}
-          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {session.focusConcept && (
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-900">
+                Rematch
+              </span>
+            )}
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2.5 py-1 text-[11px] font-medium text-[#18181B]">
+              {personaConfig.name}
+            </span>
+          </div>
         </div>
 
         {/* Fallback notice */}
@@ -394,15 +449,15 @@ function DebateRoomContent() {
 
         {/* Current AI Question Card */}
         {latestAiTurn && (
-          <section className="flex flex-col gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs">
+          <section className="paper-card animate-soft-fade flex flex-col gap-3.5 rounded-2xl border border-[#E7E3DA] border-t-2 border-t-[#18181B] bg-white p-5 lg:p-6">
             <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52525B]">
               <span>{personaConfig.name} asks</span>
-              <span>
+              <span className="rounded-full bg-[#F4F1EA] px-2 py-0.5 text-[10px] text-[#18181B]">
                 Round {latestAiTurn.turnNumber}/{session.maxTurns}
               </span>
             </div>
 
-            <p className="font-serif text-[22px] font-normal leading-[1.35] text-[#18181B]">
+            <p className="font-serif text-[23px] font-normal leading-[1.35] text-[#18181B] lg:text-[26px]">
               {latestAiTurn.text}
             </p>
 

@@ -41,8 +41,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${newsreader.variable}`}>
-      <body className="min-h-screen bg-[#EFECE6] text-[#18181B] antialiased">
-        <div className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-[#FAF9F6] shadow-sm border-x border-[#E5E7EB]/70 md:max-w-3xl lg:my-6 lg:min-h-[calc(100vh-3rem)] lg:max-w-5xl lg:rounded-2xl lg:border lg:border-[#E5E7EB] lg:overflow-hidden">
+      <body className="min-h-screen text-[#18181B] antialiased">
+        <div className="paper-shell mx-auto flex min-h-screen w-full max-w-md flex-col bg-[#FAF9F6] border-x border-[#E7E3DA] md:max-w-3xl lg:my-7 lg:min-h-[calc(100vh-3.5rem)] lg:max-w-5xl lg:rounded-3xl lg:border lg:border-[#E2DDD2] lg:overflow-hidden">
           {children}
         </div>
       </body>
