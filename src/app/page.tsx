@@ -390,7 +390,7 @@ export default function HomePage() {
               <span className="italic text-amber-800">Debate the Author.</span>
             </h1>
             <p className="mt-2.5 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
-              Summaries feel smart and fade in 48 hours. Defend what you read out loud in 3 turns — and catch the exact line from the page you missed.
+              Summaries feel smart and fade in 48 hours. Defend what you read out loud in 3 turns, and catch the exact line from the page you missed.
             </p>
           </div>
 

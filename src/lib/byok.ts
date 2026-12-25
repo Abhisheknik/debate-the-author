@@ -3,7 +3,7 @@
 export const BYOK_STORAGE_KEY = "dta_user_sarvam_key";
 export const CREDITS_STORAGE_KEY = "dta_free_debates_used";
 export const CREDITS_COOKIE_NAME = "dta_free_used";
-export const MAX_FREE_DEBATES = 3;
+export const MAX_FREE_DEBATES = 5;
 
 function readCookieCount(): number {
   if (typeof document === "undefined") return 0;

@@ -20,7 +20,7 @@ import {
 } from "@/lib/types";
 
 export const maxDuration = 60;
-const MAX_FREE_DEBATES = 3;
+const MAX_FREE_DEBATES = 5;
 const CREDITS_COOKIE_NAME = "dta_free_used";
 
 // Lightweight per-IP sliding safeguard to deter Incognito abuse on public links.
