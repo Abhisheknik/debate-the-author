@@ -3,6 +3,7 @@ import { buildRadarPrompt } from "@/lib/prompts";
 import {
   buildFallbackRadar,
   completeWithSarvam105B,
+  evaluateWithSarvamPrism,
   extractUserApiKey,
   hasSarvamApiKey,
   safeParseRadarJson,
@@ -101,6 +102,12 @@ export async function POST(
     let radar: RadarCardData | null = null;
 
     if (hasSarvamApiKey("llm", userApiKey)) {
+      const prismPromise = evaluateWithSarvamPrism({
+        sourceText: session.sourceText,
+        history: session.turns,
+        apiKeyOverride: userApiKey,
+      });
+
       try {
         const prompt = buildRadarPrompt({
           bookTitle: session.bookTitle,
@@ -111,18 +118,24 @@ export async function POST(
           persona: session.persona,
           history: session.turns,
         });
-        const llmRes = await completeWithSarvam105B({
-          systemPrompt: prompt,
-          jsonMode: true,
-          maxTokens: 800,
-          temperature: 0.35,
-          apiKeyOverride: userApiKey,
-        });
+        const [llmRes, prismRes] = await Promise.all([
+          completeWithSarvam105B({
+            systemPrompt: prompt,
+            jsonMode: true,
+            maxTokens: 800,
+            temperature: 0.35,
+            apiKeyOverride: userApiKey,
+          }),
+          prismPromise,
+        ]);
         radar = safeParseRadarJson(llmRes.text);
         if (!radar) {
           throw new Error("Could not parse structured Radar JSON from 105B");
         }
-        traces.push(llmRes.trace);
+        if (prismRes.prism) {
+          radar.prism = prismRes.prism;
+        }
+        traces.push(llmRes.trace, prismRes.trace);
       } catch (err) {
         session.usedFallback = true;
         radar = buildFallbackRadar({
@@ -131,14 +144,21 @@ export async function POST(
           persona: session.persona,
           history: session.turns,
         });
-        traces.push({
-          step: "sarvam_105b",
-          label: "Sarvam 105B",
-          model: "sarvam-105b",
-          mode: "fallback",
-          latencyMs: 0,
-          detail: err instanceof Error ? err.message.slice(0, 60) : "Radar fallback",
-        });
+        const prismRes = await prismPromise;
+        if (prismRes.prism) {
+          radar.prism = prismRes.prism;
+        }
+        traces.push(
+          {
+            step: "sarvam_105b",
+            label: "Sarvam 105B",
+            model: "sarvam-105b-conversations",
+            mode: "fallback",
+            latencyMs: 0,
+            detail: err instanceof Error ? err.message.slice(0, 60) : "Radar fallback",
+          },
+          prismRes.trace
+        );
       }
     } else {
       session.usedFallback = true;

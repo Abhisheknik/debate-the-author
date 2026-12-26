@@ -8,11 +8,13 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Languages,
   Loader2,
   Pause,
   Play,
   Quote,
   Share2,
+  ShieldCheck,
   Swords,
   Volume2,
   XCircle,
@@ -85,6 +87,31 @@ export function RadarCard({
   const [debriefPlaying, setDebriefPlaying] = useState(false);
   const [debriefAudioSrc, setDebriefAudioSrc] = useState<string | null>(null);
   const debriefAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [translatedQuote, setTranslatedQuote] = useState<string | null>(null);
+  const [translatingQuote, setTranslatingQuote] = useState(false);
+
+  const handleTranslateQuote = async () => {
+    if (!radar.blindSpot.quote || translatedQuote) return;
+    setTranslatingQuote(true);
+    try {
+      const targetLang = language === "English" ? "Hindi" : language;
+      const res = await fetch("/api/translate", {
+        method: "POST",
+        headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          text: radar.blindSpot.quote,
+          targetLanguage: targetLang,
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { translatedText?: string };
+      if (data.translatedText) {
+        setTranslatedQuote(data.translatedText);
+      }
+    } finally {
+      setTranslatingQuote(false);
+    }
+  };
 
   const handleDebriefPlay = async () => {
     if (debriefPlaying && debriefAudioRef.current) {
@@ -534,6 +561,27 @@ export function RadarCard({
           ))}
         </div>
 
+        {/* Sarvam Prism Calibrated Probability Strip */}
+        {radar.prism && (
+          <div className="mx-5 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2 text-[10px] text-[#52525B]">
+            <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[#18181B]">
+              <ShieldCheck className="h-3 w-3 text-emerald-700" />
+              <span>Sarvam Prism</span>
+            </span>
+            <div className="flex items-center gap-2.5 tabular-nums">
+              <span>
+                Thesis: <strong className="text-[#18181B]">{radar.prism.understoodPct}%</strong>
+              </span>
+              <span>
+                Error risk: <strong className="text-[#18181B]">{radar.prism.misconceptionPct}%</strong>
+              </span>
+              <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium capitalize text-[#18181B]">
+                {radar.prism.depthLabel}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Diagnostic breakdown */}
         <div className="flex flex-col gap-2.5 px-5 pb-4">
           {/* Nailed It */}
@@ -563,9 +611,26 @@ export function RadarCard({
               {radar.blindSpot.whyItMatters}
             </p>
             {radar.blindSpot.quote && (
-              <div className="mt-2.5 flex items-start gap-1.5 border-t border-amber-200/80 pt-2 text-[11px] italic leading-snug text-amber-900">
-                <Quote className="mt-0.5 h-3 w-3 shrink-0" />
-                <span>&ldquo;{radar.blindSpot.quote}&rdquo;</span>
+              <div className="mt-2.5 flex flex-col gap-1.5 border-t border-amber-200/80 pt-2">
+                <div className="flex items-start gap-1.5 text-[11px] italic leading-snug text-amber-900">
+                  <Quote className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>&ldquo;{translatedQuote ?? radar.blindSpot.quote}&rdquo;</span>
+                </div>
+                {!translatedQuote && (
+                  <button
+                    type="button"
+                    onClick={() => void handleTranslateQuote()}
+                    disabled={translatingQuote}
+                    className="inline-flex items-center gap-1 self-start rounded-full border border-amber-300 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-amber-950 transition-colors hover:bg-white disabled:opacity-60"
+                  >
+                    <Languages className="h-3 w-3" />
+                    <span>
+                      {translatingQuote
+                        ? "Translating…"
+                        : `Translate to ${language === "English" ? "Hindi" : language}`}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
           </div>

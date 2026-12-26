@@ -5,6 +5,7 @@ import {
   type ApiTraceEntry,
   type DebateTurn,
   type PersonaId,
+  type PrismCalibration,
   type RadarCardData,
   type SupportedLanguage,
 } from "./types";
@@ -364,6 +365,168 @@ export async function synthesizeWithBulbul(params: {
         },
       };
     }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sarvam Prism (Calibrated Recall Scoring) & Translate                       */
+/* -------------------------------------------------------------------------- */
+
+const PRISM_DEPTH_LABELS = ["surface", "basic", "solid", "strong", "mastery"] as const;
+
+export async function evaluateWithSarvamPrism(params: {
+  sourceText: string;
+  history: DebateTurn[];
+  apiKeyOverride?: string;
+}): Promise<{ prism?: PrismCalibration; trace: ApiTraceEntry }> {
+  const started = Date.now();
+  if (!hasSarvamApiKey("llm", params.apiKeyOverride)) {
+    return {
+      prism: undefined,
+      trace: {
+        step: "prism",
+        label: "Sarvam Prism",
+        model: "sarvam-prism",
+        mode: "fallback",
+        latencyMs: Date.now() - started,
+        detail: "Demo mode (set SARVAM_API_KEY)",
+      },
+    };
+  }
+
+  try {
+    const client = getSarvamClient("llm", params.apiKeyOverride);
+    const readerTranscript = params.history
+      .filter((t) => t.role === "user")
+      .map((t) => `Turn ${t.turnNumber}: ${t.text}`)
+      .join("\n");
+
+    const state = `CHAPTER EXCERPT:\n${params.sourceText.slice(0, 3500)}\n\nREADER ANSWERS:\n${readerTranscript}`;
+    const res = await client.decisions.create({
+      model: "sarvam-prism",
+      state,
+      questions: {
+        understood: {
+          type: "noul",
+          instructions: "Did the reader clearly explain the core thesis of the chapter?",
+        },
+        misconception: {
+          type: "noul",
+          instructions:
+            "Did the reader express a clear misconception or factual error about the chapter?",
+        },
+        depth: {
+          type: "score",
+          criteria: [...PRISM_DEPTH_LABELS],
+        },
+      },
+    });
+
+    const answers = (res as {
+      answers?: {
+        understood?: { noul?: number };
+        misconception?: { noul?: number };
+        depth?: { score?: number; legend?: Record<string, string> };
+      };
+    }).answers;
+
+    const uProb = typeof answers?.understood?.noul === "number" ? answers.understood.noul : 0.7;
+    const mProb =
+      typeof answers?.misconception?.noul === "number" ? answers.misconception.noul : 0.1;
+    const dScore = typeof answers?.depth?.score === "number" ? answers.depth.score : 2;
+    const roundedIdx = Math.min(4, Math.max(0, Math.round(dScore)));
+    const depthLabel =
+      answers?.depth?.legend?.[String(roundedIdx)] ?? PRISM_DEPTH_LABELS[roundedIdx];
+
+    const prism: PrismCalibration = {
+      understoodPct: Math.round(uProb * 100),
+      misconceptionPct: Math.round(mProb * 100),
+      depthScore: Number(dScore.toFixed(1)),
+      depthLabel,
+    };
+
+    return {
+      prism,
+      trace: {
+        step: "prism",
+        label: "Sarvam Prism",
+        model: "sarvam-prism",
+        mode: "live",
+        latencyMs: Date.now() - started,
+        detail: `${prism.understoodPct}% understood · ${prism.depthLabel}`,
+      },
+    };
+  } catch (err) {
+    return {
+      prism: undefined,
+      trace: {
+        step: "prism",
+        label: "Sarvam Prism",
+        model: "sarvam-prism",
+        mode: "fallback",
+        latencyMs: Date.now() - started,
+        detail: err instanceof Error ? err.message.slice(0, 60) : "Prism fallback",
+      },
+    };
+  }
+}
+
+export async function translateWithSarvam(params: {
+  text: string;
+  targetLanguage: SupportedLanguage;
+  sourceLanguageCode?: string;
+  apiKeyOverride?: string;
+}): Promise<{ translatedText: string; trace: ApiTraceEntry }> {
+  const started = Date.now();
+  const targetCode = LANGUAGE_CONFIGS[params.targetLanguage].ttsCode;
+
+  if (!hasSarvamApiKey("llm", params.apiKeyOverride)) {
+    return {
+      translatedText: params.text,
+      trace: {
+        step: "translate",
+        label: "Sarvam Translate",
+        model: "mayura:v1",
+        mode: "fallback",
+        latencyMs: Date.now() - started,
+        detail: "Demo mode (set SARVAM_API_KEY)",
+      },
+    };
+  }
+
+  try {
+    const client = getSarvamClient("llm", params.apiKeyOverride);
+    const res = await client.text.translate({
+      input: params.text.slice(0, 1000),
+      source_language_code: (params.sourceLanguageCode ?? "en-IN") as Parameters<
+        SarvamAIClient["text"]["translate"]
+      >[0]["source_language_code"],
+      target_language_code: targetCode,
+    });
+    const translatedText = (res.translated_text ?? "").trim() || params.text;
+    return {
+      translatedText,
+      trace: {
+        step: "translate",
+        label: "Sarvam Translate",
+        model: `translate (${targetCode})`,
+        mode: "live",
+        latencyMs: Date.now() - started,
+        detail: `${translatedText.length} chars`,
+      },
+    };
+  } catch (err) {
+    return {
+      translatedText: params.text,
+      trace: {
+        step: "translate",
+        label: "Sarvam Translate",
+        model: `translate (${targetCode})`,
+        mode: "fallback",
+        latencyMs: Date.now() - started,
+        detail: err instanceof Error ? err.message.slice(0, 60) : "Translate fallback",
+      },
+    };
   }
 }
 

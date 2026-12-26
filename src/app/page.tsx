@@ -367,12 +367,15 @@ export default function HomePage() {
 
       {/* API Flow Peek */}
       {showApiFlow && (
-        <div className="border-b border-[#E5E7EB] bg-[#F4F2EC] px-5 py-2.5 text-[11px] text-[#52525B]">
-          <p className="font-medium text-[#18181B]">Pipeline · Screen 1 → Screen 2</p>
+        <div className="border-b border-[#E7E3DA] bg-[#F4F2EC] px-5 py-2.5 text-[11px] text-[#52525B] lg:px-8">
+          <p className="font-medium text-[#18181B]">Pipeline · Screen 1 → Screen 3</p>
           <p className="mt-0.5 leading-relaxed">
             <span className="font-semibold text-[#18181B]">Document AI</span> (page OCR) →{" "}
-            <span className="font-semibold text-[#18181B]">Sarvam 105B</span> (opening question) →{" "}
-            <span className="font-semibold text-[#18181B]">Bulbul v3</span> (spoken audio)
+            <span className="font-semibold text-[#18181B]">Sarvam 105B</span> (questions) →{" "}
+            <span className="font-semibold text-[#18181B]">Bulbul v4 Flash</span> (voice) →{" "}
+            <span className="font-semibold text-[#18181B]">Saaras</span> (codemix STT) →{" "}
+            <span className="font-semibold text-[#18181B]">Sarvam Prism</span> (scoring) →{" "}
+            <span className="font-semibold text-[#18181B]">Translate</span>
           </p>
         </div>
       )}
@@ -423,7 +426,7 @@ export default function HomePage() {
           </div>
           <div className="paper-card rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
             <p className="font-serif text-lg font-semibold leading-none text-[#18181B] tabular-nums">
-              4
+              6
             </p>
             <p className="mt-1 text-[10px] leading-tight text-[#52525B]">
               Sarvam AI APIs
@@ -666,7 +669,7 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E7E3DA] bg-[#FAF9F6] px-4 py-2.5 text-[10px] text-[#52525B]">
             <span className="mr-1 font-semibold uppercase tracking-wider text-[#18181B]">
-              4 Sarvam APIs:
+              6 Sarvam APIs:
             </span>
             <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
               Document AI
@@ -680,12 +683,18 @@ export default function HomePage() {
             <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
               Bulbul v4 Flash
             </span>
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+              Sarvam Prism
+            </span>
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+              Translate
+            </span>
           </div>
         </section>
         </div>
 
         {/* Right Column on Desktop: Controls + Bookshelf */}
-        <div className="flex flex-col gap-5 lg:col-span-5 lg:rounded-2xl lg:border lg:border-[#E5E7EB] lg:bg-white/75 lg:p-6">
+        <div className="flex flex-col gap-5 lg:col-span-5 lg:rounded-2xl lg:border lg:border-[#E7E3DA] lg:bg-white/80 lg:p-6">
         {/* Language Picker */}
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
@@ -696,7 +705,7 @@ export default function HomePage() {
               bulbul:v4-flash
             </span>
           </div>
-          <div className="grid grid-cols-5 gap-1.5 rounded-xl border border-[#E7E3DA] bg-white p-1.5">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E7E3DA] bg-white p-1.5 sm:grid-cols-3 lg:grid-cols-2">
             {LANGUAGES.map((lang) => {
               const active = language === lang;
               const cfg = LANGUAGE_CONFIGS[lang];
@@ -705,15 +714,15 @@ export default function HomePage() {
                   key={lang}
                   type="button"
                   onClick={() => setLanguage(lang)}
-                  className={`flex min-h-[44px] flex-col items-center justify-center rounded-lg px-1 py-1.5 text-center transition-colors ${
+                  className={`flex min-h-[40px] items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
                     active
                       ? "bg-[#18181B] text-[#FAF9F6]"
                       : "text-[#52525B] hover:bg-[#F4F2EC] hover:text-[#18181B]"
                   }`}
                 >
-                  <span className="text-xs font-medium leading-tight">{cfg.label}</span>
+                  <span className="truncate text-xs font-medium leading-tight">{cfg.label}</span>
                   <span
-                    className={`text-[9px] leading-tight mt-0.5 ${
+                    className={`shrink-0 text-[10px] leading-tight ${
                       active ? "text-[#D4D4D8]" : "text-[#71717A]"
                     }`}
                   >

@@ -61,7 +61,7 @@ export interface SampleChapter {
 }
 
 export interface ApiTraceEntry {
-  step: "document_ai" | "saaras" | "sarvam_105b" | "bulbul";
+  step: "document_ai" | "saaras" | "sarvam_105b" | "bulbul" | "prism" | "translate";
   label: string;
   model: string;
   mode: "live" | "fallback";
@@ -86,11 +86,19 @@ export interface RadarDimensions {
   defense: number; // 0-10
 }
 
+export interface PrismCalibration {
+  understoodPct: number; // 0-100 calibrated probability
+  misconceptionPct: number; // 0-100 calibrated probability
+  depthScore: number; // 0-4 scale
+  depthLabel: string; // surface | basic | solid | strong | mastery
+}
+
 export interface RadarCardData {
   score: number; // 0-10
   personaSurvived: string;
   verdict: string;
   dimensions: RadarDimensions;
+  prism?: PrismCalibration;
   nailedIt: {
     concept: string;
     evidence: string;

@@ -105,15 +105,19 @@ function RadarPageContent() {
   return (
     <div className="flex flex-1 flex-col">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-3.5 lg:px-8 lg:py-4">
-        <div className="flex items-center gap-2">
+      <header className="flex items-center justify-between border-b border-[#E7E3DA] px-5 py-3.5 lg:px-8 lg:py-4">
+        <button
+          type="button"
+          onClick={() => router.push("/")}
+          className="flex items-center gap-2 text-left transition-opacity hover:opacity-80"
+        >
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#18181B] text-[#FAF9F6]">
             <BookOpen className="h-3.5 w-3.5" />
           </div>
           <span className="font-serif text-[17px] font-medium tracking-tight text-[#18181B]">
             Debate Receipt
           </span>
-        </div>
+        </button>
 
         <button
           type="button"
@@ -121,7 +125,7 @@ function RadarPageContent() {
           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
             showApiFlow
               ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
-              : "border-[#E5E7EB] bg-white text-[#52525B]"
+              : "border-[#E7E3DA] bg-white text-[#52525B]"
           }`}
         >
           <Cpu className="h-3 w-3" />
@@ -130,16 +134,27 @@ function RadarPageContent() {
       </header>
 
       {showApiFlow && (
-        <div className="border-b border-[#E5E7EB] bg-[#F4F2EC] px-5 py-2.5 text-[11px] text-[#52525B]">
+        <div className="border-b border-[#E7E3DA] bg-[#F4F2EC] px-5 py-2.5 text-[11px] text-[#52525B] lg:px-8">
           <p className="font-medium text-[#18181B]">Scoring Engine · Screen 3</p>
           <p className="mt-0.5 leading-relaxed">
-            <span className="font-semibold text-[#18181B]">Sarvam 105B</span> compares your 3 voice transcripts against the chapter text and outputs structured Blind-Spot Radar JSON.
+            <span className="font-semibold text-[#18181B]">Sarvam 105B</span> +{" "}
+            <span className="font-semibold text-[#18181B]">Sarvam Prism</span> evaluate your answers in parallel, with optional{" "}
+            <span className="font-semibold text-[#18181B]">Translate</span> &amp;{" "}
+            <span className="font-semibold text-[#18181B]">Bulbul v4 Flash</span> debrief.
           </p>
           {snapshot.traces && snapshot.traces.length > 0 && (
-            <p className="mt-1 tabular-nums text-[10px]">
-              Mode: {snapshot.traces[0].mode === "live" ? "● live" : "○ demo fallback"} ·{" "}
-              {snapshot.traces[0].latencyMs}ms
-            </p>
+            <div className="mt-1.5 flex flex-col gap-1">
+              {snapshot.traces.map((t, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 text-[10px]">
+                  <span className="font-medium text-[#18181B]">
+                    {t.label} <span className="font-normal text-[#52525B]">({t.model})</span>
+                  </span>
+                  <span className="tabular-nums">
+                    {t.mode === "live" ? "● live" : "○ demo"} · {t.latencyMs}ms
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
