@@ -20,6 +20,10 @@ export const metadata: Metadata = {
   description:
     "Snap a book page and defend what you learned in a crisp 3-turn voice debate powered by Sarvam AI.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
