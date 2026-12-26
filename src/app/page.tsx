@@ -52,6 +52,7 @@ const OCR_STEPS = [
 
 export default function HomePage() {
   const router = useRouter();
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -151,6 +152,9 @@ export default function HomePage() {
 
   const clearUploadedFile = () => {
     setUploadedFile(null);
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = "";
+    }
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -532,47 +536,74 @@ export default function HomePage() {
             </div>
           ) : (
           <>
+          {/* Camera input (rear camera on mobile) */}
           <input
-            ref={fileInputRef}
+            ref={cameraInputRef}
             type="file"
-            accept="image/*,.pdf"
+            accept="image/*"
             capture="environment"
             onChange={handleFileChange}
             className="hidden"
           />
+          {/* File / PDF input (opens Files, Drive, Gallery on mobile — no capture attr) */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf,.pdf,image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
 
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className={`flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-dashed px-4 py-3 text-left transition-colors ${
-              uploadedFile
-                ? "border-[#18181B] bg-white"
-                : "border-[#D4D4D8] bg-white hover:border-[#18181B]/60"
-            }`}
-          >
-            <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                uploadedFile ? "bg-[#18181B] text-[#FAF9F6]" : "bg-[#F4F2EC] text-[#18181B]"
-              }`}
+          {uploadedFile ? (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-[#18181B] bg-white px-4 py-3 text-left transition-colors"
             >
-              {uploadedFile ? <FileText className="h-5 w-5" /> : <Camera className="h-5 w-5" />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-[#18181B]">
-                {uploadedFile ? uploadedFile.name : "Snap a book page or upload PDF"}
-              </p>
-              <p className="text-[11px] text-[#52525B]">
-                {uploadedFile
-                  ? `${Math.max(1, Math.round(uploadedFile.size / 1024))} KB · Ready for Document AI`
-                  : "Opens rear camera on phones · file picker on PC"}
-              </p>
-            </div>
-            {uploadedFile ? (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#18181B] text-[#FAF9F6]">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-[#18181B]">
+                  {uploadedFile.name}
+                </p>
+                <p className="text-[11px] text-[#52525B]">
+                  {Math.max(1, Math.round(uploadedFile.size / 1024))} KB · Ready for Document AI
+                </p>
+              </div>
               <Check className="h-4 w-4 shrink-0 text-emerald-700" />
-            ) : (
-              <ChevronRight className="h-4 w-4 shrink-0 text-[#71717A]" />
-            )}
-          </button>
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                className="flex min-h-[68px] items-center gap-2.5 rounded-xl border border-dashed border-[#D4D4D8] bg-white px-3 py-3 text-left transition-colors hover:border-[#18181B]/60"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F4F2EC] text-[#18181B]">
+                  <Camera className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#18181B]">Snap Page</p>
+                  <p className="truncate text-[10px] text-[#52525B]">Rear camera</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex min-h-[68px] items-center gap-2.5 rounded-xl border border-dashed border-[#D4D4D8] bg-white px-3 py-3 text-left transition-colors hover:border-[#18181B]/60"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F4F2EC] text-[#18181B]">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#18181B]">Upload PDF</p>
+                  <p className="truncate text-[10px] text-[#52525B]">Files or gallery</p>
+                </div>
+              </button>
+            </div>
+          )}
 
           <div className="flex items-center gap-2 py-0.5">
             <span className="h-px flex-1 bg-[#E5E7EB]" />

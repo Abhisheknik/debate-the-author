@@ -85,6 +85,7 @@ function DebateRoomContent() {
   const [showExtracted, setShowExtracted] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
+  const [loadingAudioTurn, setLoadingAudioTurn] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -106,6 +107,7 @@ function DebateRoomContent() {
   };
 
   const fetchTurnAudioAsync = async (target: ClientSessionSnapshot, aiTurn: DebateTurn) => {
+    setLoadingAudioTurn(aiTurn.turnNumber);
     try {
       const res = await fetch("/api/tts", {
         method: "POST",
@@ -142,7 +144,9 @@ function DebateRoomContent() {
         return patched;
       });
     } catch {
-      // Keep browser speech fallback if async TTS fails
+      // Keep browser speech fallback only if async TTS actually fails
+    } finally {
+      setLoadingAudioTurn((curr) => (curr === aiTurn.turnNumber ? null : curr));
     }
   };
 
@@ -468,6 +472,7 @@ function DebateRoomContent() {
               audioMimeType={latestAiTurn.audioMimeType}
               language={session.language}
               autoPlay={!isFinishing}
+              isAudioLoading={loadingAudioTurn === latestAiTurn.turnNumber}
             />
           </section>
         )}

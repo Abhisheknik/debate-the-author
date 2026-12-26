@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Volume2 } from "lucide-react";
+import { Loader2, Pause, Play, Volume2 } from "lucide-react";
 import { LANGUAGE_CONFIGS, type SupportedLanguage } from "@/lib/types";
 
 interface AudioPlayerProps {
@@ -10,6 +10,7 @@ interface AudioPlayerProps {
   audioMimeType?: string;
   language: SupportedLanguage;
   autoPlay?: boolean;
+  isAudioLoading?: boolean;
 }
 
 const WAVE_HEIGHTS = [35, 65, 95, 50, 80, 100, 55, 75, 40, 85, 60, 45, 70, 50];
@@ -20,6 +21,7 @@ export function AudioPlayer({
   audioMimeType = "audio/wav",
   language,
   autoPlay = false,
+  isAudioLoading = false,
 }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -52,7 +54,13 @@ export function AudioPlayer({
   }, [audioSrc, text, autoPlay]);
 
   const togglePlay = () => {
+    // Never fall back to robotic browser voice while real Bulbul audio is still loading
+    if (isAudioLoading) return;
+
     if (audioSrc && audioRef.current) {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
       if (isPlaying) {
         audioRef.current.pause();
         setIsPlaying(false);
@@ -65,7 +73,7 @@ export function AudioPlayer({
       return;
     }
 
-    // Browser Web Speech API fallback when running without SARVAM_API_KEY
+    // Browser Web Speech API fallback only when Bulbul is unavailable (no key / failed)
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       if (isPlaying) {
         window.speechSynthesis.cancel();
@@ -121,10 +129,23 @@ export function AudioPlayer({
       <button
         type="button"
         onClick={togglePlay}
-        aria-label={isPlaying ? "Pause question audio" : "Play question audio"}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[#FAF9F6] transition-transform active:scale-95"
+        disabled={isAudioLoading}
+        aria-label={
+          isAudioLoading
+            ? "Loading Bulbul voice"
+            : isPlaying
+            ? "Pause question audio"
+            : "Play question audio"
+        }
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#18181B] text-[#FAF9F6] transition-transform active:scale-95 disabled:opacity-70"
       >
-        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-[1px]" />}
+        {isAudioLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : isPlaying ? (
+          <Pause className="h-4 w-4" />
+        ) : (
+          <Play className="h-4 w-4 translate-x-[1px]" />
+        )}
       </button>
 
       <div className="flex flex-1 items-center gap-[3px] h-7" aria-hidden="true">
@@ -149,10 +170,16 @@ export function AudioPlayer({
       <div className="flex flex-col items-end text-[11px] font-medium text-[#52525B] shrink-0">
         <span className="inline-flex items-center gap-1">
           <Volume2 className="h-3 w-3" />
-          {usingSpeechFallback ? "Preview" : "Bulbul"}
+          {isAudioLoading || !usingSpeechFallback ? "Bulbul" : "Preview"}
         </span>
         <span className="tabular-nums text-[10px] text-[#71717A]">
-          {duration > 0 ? formatTime(duration) : isPlaying ? "Playing" : "Listen"}
+          {isAudioLoading
+            ? "Loading…"
+            : duration > 0
+            ? formatTime(duration)
+            : isPlaying
+            ? "Playing"
+            : "Listen"}
         </span>
       </div>
     </div>
