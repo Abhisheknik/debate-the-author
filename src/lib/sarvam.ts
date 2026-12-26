@@ -290,7 +290,7 @@ export async function synthesizeWithBulbul(params: {
       trace: {
         step: "bulbul",
         label: "Bulbul TTS",
-        model: "bulbul:v4-flash",
+        model: "Sarvam's latest TTS model",
         mode: "fallback",
         latencyMs: Date.now() - started,
         detail: "Demo mode (set SARVAM_TTS_API_KEY or SARVAM_API_KEY)",
@@ -306,7 +306,7 @@ export async function synthesizeWithBulbul(params: {
     const res = await client.textToSpeech.convert({
       text: params.text.slice(0, 2000),
       language_code: langConfig.ttsCode,
-      model: "bulbul:v4-flash",
+      model: "bulbul:v4-pro",
       speaker: v4Speaker as TtsSpeaker,
       pace: personaConfig.pace,
       enable_preprocessing: true,
@@ -319,14 +319,14 @@ export async function synthesizeWithBulbul(params: {
       trace: {
         step: "bulbul",
         label: "Bulbul TTS",
-        model: `bulbul:v4-flash (${v4Speaker})`,
+        model: "Sarvam's latest TTS model",
         mode: audioBase64 ? "live" : "fallback",
         latencyMs: Date.now() - started,
         detail: audioBase64 ? `${Math.round(audioBase64.length / 1024)} KB wav` : "No audio returned",
       },
     };
   } catch (v4Err) {
-    // Graceful fallback to bulbul:v3 if v4-flash rejects a speaker/region
+    // Graceful fallback to bulbul:v3 if latest model rejects a speaker/region
     try {
       const client = getSarvamClient("tts", params.apiKeyOverride);
       const res = await client.textToSpeech.convert({
@@ -358,7 +358,7 @@ export async function synthesizeWithBulbul(params: {
         trace: {
           step: "bulbul",
           label: "Bulbul TTS",
-          model: "bulbul:v4-flash",
+          model: "Sarvam's latest TTS model",
           mode: "fallback",
           latencyMs: Date.now() - started,
           detail: v4Err instanceof Error ? v4Err.message.slice(0, 60) : "TTS fallback",
@@ -628,28 +628,29 @@ export function buildFallbackRadar(params: {
     .map((t) => t.text)
     .join(" ");
   const wordCount = userText.split(/\s+/).filter(Boolean).length;
-  const score = Math.min(9, Math.max(6, Math.round(5 + wordCount / 18)));
   const isAtomic = params.bookTitle.toLowerCase().includes("atomic");
+  const hasAttempt = wordCount >= 12;
+  const score = hasAttempt ? Math.min(7, Math.max(4, Math.round(3 + wordCount / 22))) : 3;
   const dimensions = {
     recall: score,
-    depth: Math.max(5, Math.min(10, score - 1)),
-    clarity: Math.max(5, Math.min(10, score + (wordCount > 30 ? 1 : 0))),
-    defense: Math.max(5, Math.min(10, score)),
+    depth: Math.max(1, Math.min(10, score - 1)),
+    clarity: Math.max(1, Math.min(10, score)),
+    defense: Math.max(1, Math.min(10, score - 1)),
   };
 
   if (isAtomic) {
     return {
       score,
       personaSurvived: personaName,
-      verdict:
-        params.language === "Hinglish"
-          ? "Solid recall — compounding pakad mein hai!"
-          : "Strong recall with one sharp nuance missed",
+      verdict: hasAttempt
+        ? "Fallback summary — review the core ideas below"
+        : "Brief answer — try explaining the mechanism out loud",
       dimensions,
       nailedIt: {
-        concept: "1% daily compounding over time",
-        evidence:
-          "You clearly captured how tiny, repeatable improvements multiply into massive long-term gains instead of relying on one big event.",
+        concept: hasAttempt ? "Engaged with the debate prompt" : "Started the active recall round",
+        evidence: hasAttempt
+          ? "You attempted to explain your takeaway in your own words. Check the blind spot below to tighten the exact chapter mechanism."
+          : "Your response was very short, so no specific concept from the chapter could be credited yet.",
       },
       blindSpot: {
         concept: "Time magnifies both good & bad habits",
@@ -712,21 +713,39 @@ export function safeParseRadarJson(raw: string): RadarCardData | null {
       .replace(/^```\s*/i, "")
       .replace(/\s*```$/i, "")
       .trim();
-    const parsed = JSON.parse(cleaned) as Partial<RadarCardData>;
+    const parsed = JSON.parse(cleaned) as Partial<RadarCardData> & {
+      personaSurvived?: string | boolean;
+    };
     if (
       typeof parsed.score !== "number" ||
-      !parsed.nailedIt?.concept ||
       !parsed.blindSpot?.concept ||
       !Array.isArray(parsed.takeaways) ||
-      parsed.takeaways.length < 3
+      parsed.takeaways.length < 1
     ) {
       return null;
     }
     const score = Math.min(10, Math.max(1, Math.round(parsed.score)));
+    const nailedConcept =
+      typeof parsed.nailedIt?.concept === "string" && parsed.nailedIt.concept.trim()
+        ? parsed.nailedIt.concept.trim()
+        : "Not yet nailed";
+    const nailedEvidence =
+      typeof parsed.nailedIt?.evidence === "string" && parsed.nailedIt.evidence.trim()
+        ? parsed.nailedIt.evidence.trim()
+        : "None of the chapter's core ideas were clearly explained yet. Review the blind spot and quote below.";
+    const personaLabel =
+      typeof parsed.personaSurvived === "string" && parsed.personaSurvived.trim()
+        ? parsed.personaSurvived.trim()
+        : "The Author";
+    const safeTakeaways: [string, string, string] = [
+      String(parsed.takeaways[0] ?? "Review the chapter excerpt and explain it in your own words."),
+      String(parsed.takeaways[1] ?? "Anchor your recall on the author's main mechanism."),
+      String(parsed.takeaways[2] ?? "Run a quick 2-turn Rematch to lock this concept in."),
+    ];
     return {
       score,
-      personaSurvived: parsed.personaSurvived || "The Author",
-      verdict: parsed.verdict || "Strong active recall session",
+      personaSurvived: personaLabel,
+      verdict: parsed.verdict || "Active recall debrief ready",
       dimensions: {
         recall: clampDim(parsed.dimensions?.recall, score),
         depth: clampDim(parsed.dimensions?.depth, Math.max(1, score - 1)),
@@ -734,8 +753,8 @@ export function safeParseRadarJson(raw: string): RadarCardData | null {
         defense: clampDim(parsed.dimensions?.defense, score),
       },
       nailedIt: {
-        concept: parsed.nailedIt.concept,
-        evidence: parsed.nailedIt.evidence || "",
+        concept: nailedConcept,
+        evidence: nailedEvidence,
       },
       blindSpot: {
         concept: parsed.blindSpot.concept,
@@ -756,11 +775,7 @@ export function safeParseRadarJson(raw: string): RadarCardData | null {
                 : undefined,
           }
         : null,
-      takeaways: [
-        String(parsed.takeaways[0]),
-        String(parsed.takeaways[1]),
-        String(parsed.takeaways[2]),
-      ],
+      takeaways: safeTakeaways,
     };
   } catch {
     return null;

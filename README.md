@@ -23,14 +23,14 @@ Cognitive psychology shows the opposite works far better: **active recall (retri
    - **Pick a built-in sample** (*Atomic Habits Ch. 1* or *The Psychology of Money Ch. 1*)
    - Choose any of **10 Indian languages** and a sparring persona: **The Author**, **The Skeptic**, or **10-Year-Old** (Feynman clarity mode).
 2. **Defend It Out Loud (`/debate`)**
-   - The persona opens with 1 sharp question spoken via **Bulbul v4 Flash**.
+   - The persona opens with 1 sharp question spoken via **Sarvam's latest TTS model**.
    - Tap to speak (live mic waveform!) or click **"Try sample voice answer"** for silent testing.
    - **Saaras (`codemix`)** transcribes your natural mixed-language speech and displays it right on screen.
    - **Sarvam 105B** critiques your answer immediately while the follow-up voice loads in parallel — strictly capped at **3 turns**.
 3. **Review Your Blind-Spot Radar (`/radar`)**
    - Get a recall score (`/10`), **4-dimension mastery bars** (*Recall · Depth · Clarity · Defense*), and **Sarvam Prism** calibrated probabilities (*Thesis % · Error risk % · depth*).
    - See **Nailed It** (green), **Blind Spot** (amber) with the **verbatim quote from the page**, optional **Misconception** (red), and **3-Point Takeaways**.
-   - Tap **`Translate quote`** (**Sarvam Translate**), **`Listen to 15s Blind-Spot Debrief`** (**Bulbul v4 Flash**), **`PNG`** to export a shareable card, or **`Rematch Blind Spot`** for a focused 2-turn rematch.
+   - Tap **`Translate quote`** (**Sarvam Translate**), **`Listen to 15s Blind-Spot Debrief`** (**Sarvam's latest TTS model**), **`PNG`** to export a shareable card, or **`Rematch Blind Spot`** for a focused 2-turn rematch.
 
 Every completed debate saves locally to **Your Bookshelf** with **`Due`** (3+ days) and **`Review`** (`< 7/10`) badges for spaced repetition.
 
@@ -43,7 +43,7 @@ Every completed debate saves locally to **Your Bookshelf** with **`Due`** (3+ da
 | **Document AI** | `sarvam-vision-v1` (`client.docAi.parse`) | `POST /api/sessions` | Reads uploaded book photos & PDFs in reading order |
 | **Saaras STT** | `saaras:v4`, `mode: "codemix"` | `POST /api/sessions/[id]/turn` | Transcribes spoken English, Hinglish & Indic answers |
 | **Sarvam 105B** | `sarvam-105b-conversations` | `sessions`, `turn`, `finish` | Drives persona follow-ups & Blind-Spot Radar JSON |
-| **Bulbul TTS** | `bulbul:v4-flash` (fallback `bulbul:v3`) | `sessions`, `turn`, `POST /api/tts` | Sub-450ms native voices across 10 Indian languages |
+| **Bulbul TTS** | `Sarvam's latest TTS model` (fallback `bulbul:v3`) | `sessions`, `turn`, `POST /api/tts` | Sub-450ms native voices across 10 Indian languages |
 | **Sarvam Prism** | `sarvam-prism` (`client.decisions.create`) | `POST /api/sessions/[id]/finish` | Parallel calibrated probability scoring (`Thesis %`, `Error risk %`, `depth`) |
 | **Sarvam Translate** | `client.text.translate` | `POST /api/translate` | 1-tap verbatim quote translation into your language |
 
@@ -123,7 +123,7 @@ debate-the-author/
 │   │   ├── store.ts              # In-memory Map session store (with snapshot fallback)
 │   │   ├── samples.ts            # Atomic Habits Ch.1 & Psychology of Money Ch.1
 │   │   ├── prompts.ts            # Persona, follow-up & Blind-Spot Radar JSON prompts
-│   │   └── types.ts              # 10 languages, Bulbul v4 Flash voices & shared types
+│   │   └── types.ts              # 10 languages, Sarvam's latest TTS model voices & shared types
 │   ├── components/
 │   │   ├── AudioPlayer.tsx       # Waveform audio player + Web Speech fallback
 │   │   ├── MicRecorder.tsx       # MediaRecorder + live volume meter + sample fallback
@@ -138,7 +138,7 @@ debate-the-author/
 │           ├── sessions/route.ts             # POST: Document AI -> 105B -> Bulbul
 │           ├── sessions/[id]/turn/route.ts   # POST: Saaras -> 105B (deferTts option)
 │           ├── sessions/[id]/finish/route.ts # POST: 105B + Sarvam Prism in parallel
-│           ├── tts/route.ts                  # POST: Parallel Bulbul v4 Flash audio
+│           ├── tts/route.ts                  # POST: Parallel Sarvam's latest TTS model audio
 │           └── translate/route.ts            # POST: Sarvam Translate for quotes
 └── README.md
 ```

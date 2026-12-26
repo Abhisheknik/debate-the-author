@@ -138,17 +138,15 @@ export async function POST(
           userText = sttRes.transcript;
           traces.push(sttRes.trace);
         } catch (err) {
-          session.usedFallback = true;
-          userText =
-            "I think the core idea is that small consistent actions compound silently over time until they produce a breakthrough.";
-          traces.push({
-            step: "saaras",
-            label: "Saaras STT",
-            model: "saaras:v4 (codemix)",
-            mode: "fallback",
-            latencyMs: 0,
-            detail: err instanceof Error ? err.message.slice(0, 60) : "STT fallback",
-          });
+          return NextResponse.json(
+            {
+              error:
+                err instanceof Error
+                  ? `Could not transcribe your voice (${err.message.slice(0, 60)}). Please try speaking again.`
+                  : "Could not transcribe your voice. Please try speaking again.",
+            },
+            { status: 502 }
+          );
         }
       } else {
         session.usedFallback = true;

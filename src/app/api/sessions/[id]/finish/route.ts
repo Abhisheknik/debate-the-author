@@ -122,7 +122,7 @@ export async function POST(
           completeWithSarvam105B({
             systemPrompt: prompt,
             jsonMode: true,
-            maxTokens: 800,
+            maxTokens: 1200,
             temperature: 0.35,
             apiKeyOverride: userApiKey,
           }),

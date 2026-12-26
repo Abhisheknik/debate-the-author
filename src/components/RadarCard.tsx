@@ -504,7 +504,7 @@ export function RadarCard({
             &ldquo;{radar.verdict}&rdquo;
           </p>
 
-          {/* 15s Audio Debrief via Bulbul v4 Flash */}
+          {/* 15s Audio Debrief via Sarvam's latest TTS model */}
           <div className="mt-3">
             {debriefAudioSrc && (
               <audio

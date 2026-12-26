@@ -140,7 +140,7 @@ function RadarPageContent() {
             <span className="font-semibold text-[#18181B]">Sarvam 105B</span> +{" "}
             <span className="font-semibold text-[#18181B]">Sarvam Prism</span> evaluate your answers in parallel, with optional{" "}
             <span className="font-semibold text-[#18181B]">Translate</span> &amp;{" "}
-            <span className="font-semibold text-[#18181B]">Bulbul v4 Flash</span> debrief.
+            <span className="font-semibold text-[#18181B]">Sarvam's latest TTS model</span> debrief.
           </p>
           {snapshot.traces && snapshot.traces.length > 0 && (
             <div className="mt-1.5 flex flex-col gap-1">

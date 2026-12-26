@@ -315,6 +315,23 @@ export default function HomePage() {
     }
   };
 
+  const handleViewRadar = (entry: BookshelfEntry) => {
+    const snapshot = {
+      id: entry.id,
+      bookTitle: entry.bookTitle,
+      author: entry.author,
+      chapterLabel: entry.chapterLabel,
+      sourceText: entry.sourceText,
+      sampleId: entry.sampleId,
+      language: entry.language,
+      persona: entry.persona,
+      radar: entry.radar,
+      traces: [],
+    };
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(snapshot));
+    router.push(`/radar?id=${encodeURIComponent(entry.id)}`);
+  };
+
   return (
     <div className="flex flex-1 flex-col">
       {/* Header */}
@@ -376,7 +393,7 @@ export default function HomePage() {
           <p className="mt-0.5 leading-relaxed">
             <span className="font-semibold text-[#18181B]">Document AI</span> (page OCR) →{" "}
             <span className="font-semibold text-[#18181B]">Sarvam 105B</span> (questions) →{" "}
-            <span className="font-semibold text-[#18181B]">Bulbul v4 Flash</span> (voice) →{" "}
+            <span className="font-semibold text-[#18181B]">Bulbul TTS</span> (voice) →{" "}
             <span className="font-semibold text-[#18181B]">Saaras</span> (codemix STT) →{" "}
             <span className="font-semibold text-[#18181B]">Sarvam Prism</span> (scoring) →{" "}
             <span className="font-semibold text-[#18181B]">Translate</span>
@@ -712,7 +729,7 @@ export default function HomePage() {
               105B
             </span>
             <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              Bulbul v4 Flash
+              Bulbul TTS
             </span>
             <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
               Sarvam Prism
@@ -733,7 +750,7 @@ export default function HomePage() {
               2. Debate Language
             </label>
             <span className="text-[10px] font-medium text-[#71717A]">
-              bulbul:v4-flash
+              Sarvam's latest TTS model
             </span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E7E3DA] bg-white p-1.5 sm:grid-cols-3 lg:grid-cols-2">
@@ -837,30 +854,45 @@ export default function HomePage() {
                       key={`${entry.id}-${entry.completedAt}`}
                       className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E3DA] bg-white px-3.5 py-2.5"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate font-serif text-sm font-medium text-[#18181B]">
-                            {entry.bookTitle}
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => handleViewRadar(entry)}
+                          className="block w-full text-left"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate font-serif text-sm font-medium text-[#18181B] underline-offset-2 hover:underline">
+                              {entry.bookTitle}
+                            </p>
+                            {isDue && (
+                              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-900">
+                                {ageDays >= 3 ? "Due" : "Review"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-[10px] text-[#52525B]">
+                            {entry.radar.score}/10 · Missed: {entry.radar.blindSpot.concept}
                           </p>
-                          {isDue && (
-                            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-900">
-                              {ageDays >= 3 ? "Due" : "Review"}
-                            </span>
-                          )}
-                        </div>
-                        <p className="truncate text-[10px] text-[#52525B]">
-                          {entry.radar.score}/10 · Missed: {entry.radar.blindSpot.concept}
-                        </p>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        disabled={isStarting}
-                        onClick={() => void handleRematch(entry)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-50"
-                      >
-                        <Swords className="h-3 w-3" />
-                        <span>Rematch</span>
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleViewRadar(entry)}
+                          className="rounded-lg border border-[#E7E3DA] bg-[#FAF9F6] px-2.5 py-1.5 text-[11px] font-medium text-[#18181B] transition-colors hover:bg-white"
+                        >
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isStarting}
+                          onClick={() => void handleRematch(entry)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          <Swords className="h-3 w-3" />
+                          <span>Rematch</span>
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
