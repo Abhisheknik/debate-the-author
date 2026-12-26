@@ -18,9 +18,12 @@
 
 html,
 body {
-  background-color: #EEEAE1;
-  background-image: radial-gradient(rgba(24, 24, 27, 0.065) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: #f5f5f4;
+  background-image:
+    radial-gradient(rgba(24, 24, 27, 0.075) 1px, transparent 1px),
+    radial-gradient(rgba(180, 83, 9, 0.03) 1px, transparent 1px);
+  background-size: 20px 20px, 40px 40px;
+  background-position: 0 0, 10px 10px;
   color: #18181B;
   font-family: var(--font-inter), "Inter", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;

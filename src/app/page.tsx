@@ -3,23 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   BookOpen,
   Camera,
   Check,
   ChevronRight,
   Cpu,
   FileText,
+  Globe,
   History,
   KeyRound,
   Loader2,
   Mic,
   Play,
-  Scale,
+  RotateCcw,
   Sparkles,
-  Swords,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { ApiKeyModal } from "@/components/ApiKeyModal";
+import { BookCoverThumb, PersonaAvatar } from "@/components/LiteraryVisuals";
 import {
   buildSarvamHeaders,
   getFreeDebatesRemaining,
@@ -404,18 +407,18 @@ export default function HomePage() {
       )}
 
       {/* Full-Width Editorial Hero Band */}
-      <section className="animate-soft-fade border-b border-[#E7E3DA] bg-[#FCFBF8] px-5 pt-6 pb-5 lg:px-8 lg:pt-8 lg:pb-7">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+      <section className="animate-soft-fade border-b border-[#E5E7EB] bg-[#FCFBF8] px-5 pt-5 pb-4 lg:px-8 lg:pt-6 lg:pb-5">
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-900">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#B45309]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#B45309]" />
               <span>Sarvam AI · Read More Books</span>
             </div>
-            <h1 className="mt-3 font-serif text-[30px] font-medium leading-[1.1] tracking-tight text-[#18181B] sm:text-[36px] lg:text-[44px]">
+            <h1 className="mt-2.5 font-serif text-[28px] font-medium leading-[1.1] tracking-tight text-[#18181B] sm:text-[34px] lg:text-[40px]">
               Don&apos;t just summarize books.{" "}
-              <span className="italic text-amber-800">Debate the Author.</span>
+              <span className="italic text-[#B45309]">Debate the Author.</span>
             </h1>
-            <p className="mt-2.5 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
+            <p className="mt-2 text-[13.5px] leading-relaxed text-[#52525B] lg:text-[14.5px]">
               Summaries feel smart and fade in 48 hours. Defend what you read out loud in 3 turns, and catch the exact line from the page you missed.
             </p>
           </div>
@@ -424,14 +427,14 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setDemoModalOpen(true)}
-              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#CFC9BC] bg-white px-4 text-xs font-medium text-[#18181B] transition-colors hover:border-[#18181B]"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#CFC9BC] bg-white px-4 text-xs font-medium text-[#18181B] transition-colors hover:border-[#18181B]"
             >
               <Play className="h-3 w-3 fill-current" />
               <span>Watch Demo</span>
             </button>
             <a
               href="#start-debate"
-              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#18181B] bg-[#18181B] px-4 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A]"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#18181B] bg-[#18181B] px-4 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A]"
             >
               <span>Try a 3-min debate</span>
               <span aria-hidden="true">↓</span>
@@ -439,31 +442,48 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* 3-Stat Proof Bar */}
-        <div className="mt-5 grid grid-cols-3 gap-2.5 lg:max-w-xl">
-          <div className="paper-card rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
-            <p className="font-serif text-lg font-semibold leading-none text-[#18181B] tabular-nums">
-              ~50%
-            </p>
-            <p className="mt-1 text-[10px] leading-tight text-[#52525B]">
-              Better retention
-            </p>
+        {/* 3 Value Stat Cards */}
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-3">
+          <div className="paper-card flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-[#B45309]">
+              <TrendingUp className="h-3.5 w-3.5" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-serif text-[15px] font-semibold leading-tight text-[#18181B] tabular-nums">
+                ~50% Better retention
+              </p>
+              <p className="mt-0.5 text-[10px] leading-tight text-[#52525B]">
+                Proven active recall vs reading
+              </p>
+            </div>
           </div>
-          <div className="paper-card rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
-            <p className="font-serif text-lg font-semibold leading-none text-[#18181B] tabular-nums">
-              10
-            </p>
-            <p className="mt-1 text-[10px] leading-tight text-[#52525B]">
-              Indian languages
-            </p>
+
+          <div className="paper-card flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+              <Globe className="h-3.5 w-3.5" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-serif text-[15px] font-semibold leading-tight text-[#18181B] tabular-nums">
+                10 Indian languages
+              </p>
+              <p className="mt-0.5 text-[10px] leading-tight text-[#52525B]">
+                Natural code-mixed audio
+              </p>
+            </div>
           </div>
-          <div className="paper-card rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
-            <p className="font-serif text-lg font-semibold leading-none text-[#18181B] tabular-nums">
-              6
-            </p>
-            <p className="mt-1 text-[10px] leading-tight text-[#52525B]">
-              Sarvam AI APIs
-            </p>
+
+          <div className="paper-card flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+              <Cpu className="h-3.5 w-3.5" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-serif text-[15px] font-semibold leading-tight text-[#18181B] tabular-nums">
+                6 Sarvam AI APIs
+              </p>
+              <p className="mt-0.5 text-[10px] leading-tight text-[#52525B]">
+                Full multimodal pipeline
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -471,37 +491,39 @@ export default function HomePage() {
       {/* Live Workspace Directly Below */}
       <main
         id="start-debate"
-        className="flex flex-1 scroll-mt-4 flex-col gap-5 px-5 pt-5 pb-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:px-8 lg:pt-7 lg:pb-8"
+        className="flex flex-1 scroll-mt-4 flex-col gap-4 px-5 pt-4 pb-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-8 lg:pt-5 lg:pb-6"
       >
         {/* Left Column on Desktop: 3-Step Strip + Chapter Source + Why This Exists */}
-        <div className="flex flex-col gap-5 lg:col-span-7">
-          {/* 3-Step Visual Explainer */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="paper-card flex items-center gap-2.5 rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+        <div className="flex flex-col gap-4 lg:col-span-7">
+          {/* 3-Step Horizontal Flow */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="paper-card flex flex-1 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-2">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F4F1EA] text-[#18181B]">
                 <Camera className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[#18181B]">1. Snap</p>
-                <p className="truncate text-[10px] text-[#52525B]">Page or PDF</p>
+                <p className="text-[11px] font-semibold leading-tight text-[#18181B]">1. Snap</p>
+                <p className="truncate text-[9.5px] text-[#52525B]">Page or PDF</p>
               </div>
             </div>
-            <div className="paper-card flex items-center gap-2.5 rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
+            <div className="paper-card flex flex-1 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-2">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F4F1EA] text-[#18181B]">
                 <Mic className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[#18181B]">2. Speak</p>
-                <p className="truncate text-[10px] text-[#52525B]">3 voice turns</p>
+                <p className="text-[11px] font-semibold leading-tight text-[#18181B]">2. Speak</p>
+                <p className="truncate text-[9.5px] text-[#52525B]">3 voice turns</p>
               </div>
             </div>
-            <div className="paper-card flex items-center gap-2.5 rounded-xl border border-[#E7E3DA] bg-white px-3 py-2.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
+            <div className="paper-card flex flex-1 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-2">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-50 text-[#B45309]">
                 <Sparkles className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[#18181B]">3. Radar</p>
-                <p className="truncate text-[10px] text-[#52525B]">Find blind spots</p>
+                <p className="text-[11px] font-semibold leading-tight text-[#18181B]">3. Radar</p>
+                <p className="truncate text-[9.5px] text-[#52525B]">Find blind spots</p>
               </div>
             </div>
           </div>
@@ -642,11 +664,9 @@ export default function HomePage() {
             <span className="h-px flex-1 bg-[#E5E7EB]" />
           </div>
 
-          <div className="flex flex-col gap-2.5">
-            {SAMPLE_CHAPTERS.map((chapter, idx) => {
+          <div className="flex flex-col gap-2">
+            {SAMPLE_CHAPTERS.map((chapter) => {
               const selected = !uploadedFile && selectedSampleId === chapter.id;
-              const spineColor =
-                idx === 0 ? "bg-amber-600" : idx === 1 ? "bg-emerald-700" : "bg-sky-700";
               return (
                 <button
                   key={chapter.id}
@@ -655,40 +675,34 @@ export default function HomePage() {
                     clearUploadedFile();
                     setSelectedSampleId(chapter.id);
                   }}
-                  className={`group relative flex w-full items-start justify-between gap-3 overflow-hidden rounded-xl border pl-4 pr-3.5 py-3.5 text-left transition-all ${
+                  className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
                     selected
-                      ? "paper-card border-[#18181B] bg-white ring-1 ring-[#18181B]"
-                      : "border-[#E7E3DA] bg-white/80 hover:border-[#CFC9BC] hover:bg-white"
+                      ? "paper-card border-[#B45309]/60 bg-amber-50/60 ring-1 ring-[#B45309]/40"
+                      : "border-[#E5E7EB] bg-white/85 hover:border-[#CFC9BC] hover:bg-white"
                   }`}
                 >
-                  <span
-                    className={`absolute inset-y-0 left-0 w-1 transition-opacity ${spineColor} ${
-                      selected ? "opacity-100" : "opacity-45 group-hover:opacity-80"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-serif text-[17px] font-medium leading-tight text-[#18181B]">
-                      {chapter.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#52525B]">
+                  <BookCoverThumb id={chapter.id} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate font-serif text-[16px] font-medium leading-tight text-[#18181B]">
+                        {chapter.title}
+                      </p>
+                      {selected && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#B45309] px-2 py-0.5 text-[9.5px] font-semibold text-white">
+                          <Check className="h-2.5 w-2.5" />
+                          Selected
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-[#52525B]">
                       {chapter.author} · {chapter.chapterLabel}
                     </p>
-                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-[10px] font-medium text-[#71717A]">
+                    <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-medium text-[#71717A]">
                       <span>{chapter.keyConcepts.length} core ideas</span>
                       <span>·</span>
                       <span>{chapter.readTime}</span>
                     </p>
                   </div>
-                  <span
-                    className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                      selected
-                        ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
-                        : "border-[#D4D4D8] bg-transparent group-hover:border-[#71717A]"
-                    }`}
-                  >
-                    {selected && <Check className="h-3 w-3" />}
-                  </span>
                 </button>
               );
             })}
@@ -754,9 +768,9 @@ export default function HomePage() {
         </section>
         </div>
 
-        {/* Right Column on Desktop: Controls + Bookshelf */}
-        <div className="flex flex-col gap-5 lg:col-span-5 lg:rounded-2xl lg:border lg:border-[#E7E3DA] lg:bg-white/80 lg:p-6">
-        {/* Language Picker */}
+        {/* Right Column on Desktop: Controls + Bookshelf + Primary CTA */}
+        <div className="flex flex-col gap-4 lg:col-span-5 lg:rounded-2xl lg:border lg:border-[#E5E7EB] lg:bg-white/90 lg:p-5 lg:shadow-xs">
+        {/* Language Picker (compact 3-column grid) */}
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
@@ -766,7 +780,7 @@ export default function HomePage() {
               Sarvam&apos;s latest TTS model
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E7E3DA] bg-white p-1.5 sm:grid-cols-3 lg:grid-cols-2">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-1.5 sm:grid-cols-3">
             {LANGUAGES.map((lang) => {
               const active = language === lang;
               const cfg = LANGUAGE_CONFIGS[lang];
@@ -775,15 +789,15 @@ export default function HomePage() {
                   key={lang}
                   type="button"
                   onClick={() => setLanguage(lang)}
-                  className={`flex min-h-[40px] items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
+                  className={`flex min-h-[38px] flex-col items-center justify-center rounded-lg px-2 py-1 text-center transition-colors ${
                     active
-                      ? "bg-[#18181B] text-[#FAF9F6]"
-                      : "text-[#52525B] hover:bg-[#F4F2EC] hover:text-[#18181B]"
+                      ? "bg-[#18181B] text-[#FAF9F6] shadow-xs"
+                      : "bg-white text-[#52525B] hover:bg-[#F4F2EC] hover:text-[#18181B]"
                   }`}
                 >
-                  <span className="truncate text-xs font-medium leading-tight">{cfg.label}</span>
+                  <span className="truncate text-[11px] font-semibold leading-tight">{cfg.label}</span>
                   <span
-                    className={`shrink-0 text-[10px] leading-tight ${
+                    className={`mt-0.5 text-[9px] leading-tight ${
                       active ? "text-[#D4D4D8]" : "text-[#71717A]"
                     }`}
                   >
@@ -795,7 +809,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Persona Picker */}
+        {/* Persona Picker with minimal illustrated SVG avatars */}
         <section className="flex flex-col gap-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
             3. Sparring Persona
@@ -804,30 +818,23 @@ export default function HomePage() {
             {PERSONAS.map((pid) => {
               const p = PERSONA_CONFIGS[pid];
               const active = persona === pid;
-              const Icon = pid === "author" ? BookOpen : pid === "skeptic" ? Scale : Sparkles;
               return (
                 <button
                   key={pid}
                   type="button"
                   onClick={() => setPersona(pid)}
-                  className={`flex min-h-[86px] flex-col justify-between rounded-xl border p-2.5 text-left transition-all ${
+                  className={`flex min-h-[96px] flex-col items-center justify-between rounded-xl border p-2.5 text-center transition-all ${
                     active
-                      ? "paper-card border-[#18181B] bg-white ring-1 ring-[#18181B]"
-                      : "border-[#E7E3DA] bg-white/75 hover:border-[#CFC9BC] hover:bg-white"
+                      ? "paper-card border-[#B45309]/70 bg-amber-50/50 ring-1 ring-[#B45309]/40"
+                      : "border-[#E5E7EB] bg-white hover:border-[#CFC9BC]"
                   }`}
                 >
-                  <div
-                    className={`flex h-6 w-6 items-center justify-center rounded-md ${
-                      active ? "bg-[#18181B] text-[#FAF9F6]" : "bg-[#F4F1EA] text-[#52525B]"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="mt-2">
-                    <span className="block text-xs font-semibold leading-tight text-[#18181B]">
+                  <PersonaAvatar id={pid} active={active} />
+                  <div className="mt-1.5">
+                    <span className="block text-[11.5px] font-semibold leading-tight text-[#18181B]">
                       {p.name}
                     </span>
-                    <span className="mt-0.5 block text-[10px] leading-snug text-[#52525B]">
+                    <span className="mt-0.5 block text-[9.5px] leading-snug text-[#52525B]">
                       {p.tagline}
                     </span>
                   </div>
@@ -902,7 +909,7 @@ export default function HomePage() {
                           onClick={() => void handleRematch(entry)}
                           className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-50"
                         >
-                          <Swords className="h-3 w-3" />
+                          <RotateCcw className="h-3 w-3" />
                           <span>Rematch</span>
                         </button>
                       </div>
@@ -913,12 +920,42 @@ export default function HomePage() {
             </section>
           );
         })()}
+        {/* Desktop Primary Action anchored cleanly inside right column */}
+        <div className="hidden pt-1 lg:block">
+          {error && (
+            <p className="mb-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleStartDebate}
+            disabled={isStarting}
+            className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-[#18181B] px-6 text-[15px] font-medium text-[#FAF9F6] shadow-sm transition-all hover:bg-[#27272A] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {isStarting ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <span>
+                  {uploadedFile
+                    ? OCR_STEPS[loadingStepIdx] ?? OCR_STEPS[1]
+                    : "Preparing debate…"}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>Start Debate</span>
+                <ChevronRight className="h-4 w-4" />
+              </>
+            )}
+          </button>
+        </div>
         </div>
       </main>
 
-      {/* Thumb-Zone Primary Action */}
-      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3 pb-5 backdrop-blur-sm lg:px-8 lg:py-4">
-        <div className="mx-auto w-full lg:max-w-md lg:ml-auto lg:mr-0">
+      {/* Mobile Sticky Thumb-Zone Primary Action */}
+      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3 pb-4 backdrop-blur-sm lg:hidden">
+        <div className="mx-auto w-full">
         {error && (
           <p className="mb-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
             {error}

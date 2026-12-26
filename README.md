@@ -3,7 +3,7 @@
 > **Sarvam AI Year-End Hackathon — Read More Books Track**
 > Don't just summarize books. **Defend what you read out loud in 3 voice turns** across **10 Indian languages** — powered by **6 live Sarvam AI products**.
 >
-> **[▶ Watch Live Demo Video](https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view)**
+> **[🌐 Open Live Demo](https://debate-the-author.vercel.app/)** · **[▶ Watch Demo Video](https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view)**
 
 ---
 
