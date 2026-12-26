@@ -491,39 +491,45 @@ export default function HomePage() {
       {/* Live Workspace Directly Below */}
       <main
         id="start-debate"
-        className="flex flex-1 scroll-mt-4 flex-col gap-4 px-5 pt-4 pb-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-8 lg:pt-5 lg:pb-6"
+        className="flex flex-1 scroll-mt-4 flex-col gap-4 overflow-x-hidden px-4 pt-4 pb-5 sm:px-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-8 lg:pt-5 lg:pb-6"
       >
         {/* Left Column on Desktop: 3-Step Strip + Chapter Source + Why This Exists */}
-        <div className="flex flex-col gap-4 lg:col-span-7">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           {/* 3-Step Horizontal Flow */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="paper-card flex flex-1 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <div className="paper-card flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-2 py-2 sm:gap-2 sm:px-2.5">
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F4F1EA] text-[#18181B]">
                 <Camera className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold leading-tight text-[#18181B]">1. Snap</p>
-                <p className="truncate text-[9.5px] text-[#52525B]">Page or PDF</p>
+                <p className="truncate text-[10.5px] font-semibold leading-tight text-[#18181B] sm:text-[11px]">
+                  1. Snap
+                </p>
+                <p className="truncate text-[9px] text-[#52525B] sm:text-[9.5px]">Page / PDF</p>
               </div>
             </div>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
-            <div className="paper-card flex flex-1 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-2">
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-[#A1A1AA] sm:block" aria-hidden="true" />
+            <div className="paper-card flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-2 py-2 sm:gap-2 sm:px-2.5">
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F4F1EA] text-[#18181B]">
                 <Mic className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold leading-tight text-[#18181B]">2. Speak</p>
-                <p className="truncate text-[9.5px] text-[#52525B]">3 voice turns</p>
+                <p className="truncate text-[10.5px] font-semibold leading-tight text-[#18181B] sm:text-[11px]">
+                  2. Speak
+                </p>
+                <p className="truncate text-[9px] text-[#52525B] sm:text-[9.5px]">3 turns</p>
               </div>
             </div>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" aria-hidden="true" />
-            <div className="paper-card flex flex-1 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-2">
+            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-[#A1A1AA] sm:block" aria-hidden="true" />
+            <div className="paper-card flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-2 py-2 sm:gap-2 sm:px-2.5">
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-50 text-[#B45309]">
                 <Sparkles className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold leading-tight text-[#18181B]">3. Radar</p>
-                <p className="truncate text-[9.5px] text-[#52525B]">Find blind spots</p>
+                <p className="truncate text-[10.5px] font-semibold leading-tight text-[#18181B] sm:text-[11px]">
+                  3. Radar
+                </p>
+                <p className="truncate text-[9px] text-[#52525B] sm:text-[9.5px]">Blind spots</p>
               </div>
             </div>
           </div>
