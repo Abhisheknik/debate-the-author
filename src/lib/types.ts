@@ -8,7 +8,9 @@ export type SupportedLanguage =
   | "Bengali"
   | "Kannada"
   | "Gujarati"
-  | "Malayalam";
+  | "Malayalam"
+  | "Punjabi"
+  | "Odia";
 
 export type PersonaId = "author" | "skeptic" | "kid";
 
@@ -25,7 +27,9 @@ export interface LanguageConfig {
     | "bn-IN"
     | "kn-IN"
     | "gu-IN"
-    | "ml-IN";
+    | "ml-IN"
+    | "pa-IN"
+    | "od-IN";
   ttsCode:
     | "en-IN"
     | "hi-IN"
@@ -35,8 +39,11 @@ export interface LanguageConfig {
     | "bn-IN"
     | "kn-IN"
     | "gu-IN"
-    | "ml-IN";
+    | "ml-IN"
+    | "pa-IN"
+    | "od-IN";
   v4Speakers: Record<PersonaId, string>;
+  preferV3Tts?: boolean;
   styleHint: string;
 }
 
@@ -61,7 +68,7 @@ export interface SampleChapter {
 }
 
 export interface ApiTraceEntry {
-  step: "document_ai" | "saaras" | "sarvam_105b" | "bulbul" | "prism" | "translate";
+  step: "document_ai" | "saaras" | "sarvam_105b" | "bulbul" | "prism" | "translate" | "dictate";
   label: string;
   model: string;
   mode: "live" | "fallback";
@@ -213,6 +220,8 @@ export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
   "Kannada",
   "Gujarati",
   "Malayalam",
+  "Punjabi",
+  "Odia",
 ];
 
 export const LANGUAGE_CONFIGS: Record<SupportedLanguage, LanguageConfig> = {
@@ -346,6 +355,33 @@ export const LANGUAGE_CONFIGS: Record<SupportedLanguage, LanguageConfig> = {
       kid: "nimisha_ml_companion",
     },
     styleHint: "Natural, conversational Malayalam script.",
+  },
+  Punjabi: {
+    id: "Punjabi",
+    label: "Punjabi",
+    nativeLabel: "ਪੰਜਾਬੀ",
+    bcp47: "pa-IN",
+    ttsCode: "pa-IN",
+    v4Speakers: {
+      author: "anand_pa_conversation",
+      skeptic: "harpreet_pa_narration",
+      kid: "anand_pa_customer",
+    },
+    styleHint: "Natural, conversational Punjabi in Gurmukhi script.",
+  },
+  Odia: {
+    id: "Odia",
+    label: "Odia",
+    nativeLabel: "ଓଡ଼ିଆ",
+    bcp47: "od-IN",
+    ttsCode: "od-IN",
+    v4Speakers: {
+      author: "kabir",
+      skeptic: "priya",
+      kid: "shubh",
+    },
+    preferV3Tts: true,
+    styleHint: "Natural, conversational Odia script.",
   },
 };
 

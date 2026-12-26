@@ -1,7 +1,7 @@
 # Debate the Author
 
 > **Sarvam AI Year-End Hackathon — Read More Books Track**
-> Don't just summarize books. **Defend what you read out loud in 3 voice turns** across **10 Indian languages** — powered by **6 live Sarvam AI products**.
+> Don't just summarize books. **Defend what you read out loud in 3 voice turns** across **10 official Indian languages (+ English & Hinglish)** — powered by **7 live Sarvam AI products**.
 >
 > **[🌐 Open Live Demo](https://debate-the-author.vercel.app/)** · **[▶ Watch Demo Video](https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view)**
 
@@ -38,21 +38,22 @@ Every completed debate saves locally to **Your Bookshelf** with **`Due`** (3+ da
 
 ---
 
-## 6 Sarvam AI Products Working Together
+## 7 Sarvam AI Products Working Together
 
 | Product | Model / Endpoint | Where It Runs | What It Does |
 |---|---|---|---|
 | **Document AI** | `sarvam-vision-v1` (`client.docAi.parse`) | `POST /api/sessions` | Reads uploaded book photos & PDFs in reading order |
 | **Saaras STT** | `saaras:v4`, `mode: "codemix"` | `POST /api/sessions/[id]/turn` | Transcribes spoken English, Hinglish & Indic answers |
 | **Sarvam 105B** | `sarvam-105b-conversations` | `sessions`, `turn`, `finish` | Drives persona follow-ups & Blind-Spot Radar JSON |
-| **Bulbul TTS** | `Sarvam's latest TTS model` (fallback `bulbul:v3`) | `sessions`, `turn`, `POST /api/tts` | Sub-450ms native voices across 10 Indian languages |
+| **Bulbul TTS** | `Sarvam's latest TTS model` (fallback `bulbul:v3`) | `sessions`, `turn`, `POST /api/tts` | Fast native voices across 10 official Indian languages |
 | **Sarvam Prism** | `sarvam-prism` (`client.decisions.create`) | `POST /api/sessions/[id]/finish` | Parallel calibrated probability scoring (`Thesis %`, `Error risk %`, `depth`) |
 | **Sarvam Translate** | `client.text.translate` | `POST /api/translate` | 1-tap verbatim quote translation into your language |
+| **Sarvam Dictate** | `client.dictate.transcribe` (`preset: "clean"`) | `POST /api/dictate` | Turns spoken chapter notes into clean, punctuated text in `Paste notes` |
 
 > Toggle **Show API Flow** in the header on any screen to inspect live status (`● live` vs `○ demo`) and latency for every call.
 
-### Supported Languages (10)
-English · Hinglish · Hindi · Marathi · Tamil · Telugu · Bengali · Kannada · Gujarati · Malayalam
+### Supported Languages (10 Official Indian Languages + English & Hinglish)
+Hindi · Marathi · Tamil · Telugu · Bengali · Kannada · Gujarati · Malayalam · Punjabi · Odia · English · Hinglish
 
 ---
 

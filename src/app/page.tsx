@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { ApiKeyModal } from "@/components/ApiKeyModal";
+import { DictateButton } from "@/components/DictateButton";
 import { BookCoverThumb, PersonaAvatar } from "@/components/LiteraryVisuals";
 import {
   buildSarvamHeaders,
@@ -401,7 +402,8 @@ export default function HomePage() {
             <span className="font-semibold text-[#18181B]">Bulbul TTS</span> (voice) →{" "}
             <span className="font-semibold text-[#18181B]">Saaras</span> (codemix STT) →{" "}
             <span className="font-semibold text-[#18181B]">Sarvam Prism</span> (scoring) →{" "}
-            <span className="font-semibold text-[#18181B]">Translate</span>
+            <span className="font-semibold text-[#18181B]">Translate</span> →{" "}
+            <span className="font-semibold text-[#18181B]">Dictate</span> (voice-to-notes)
           </p>
         </div>
       )}
@@ -478,7 +480,7 @@ export default function HomePage() {
             </div>
             <div className="min-w-0">
               <p className="font-serif text-[15px] font-semibold leading-tight text-[#18181B] tabular-nums">
-                6 Sarvam AI APIs
+                7 Sarvam AI APIs
               </p>
               <p className="mt-0.5 text-[10px] leading-tight text-[#52525B]">
                 Full multimodal pipeline
@@ -587,9 +589,19 @@ export default function HomePage() {
                 placeholder="Paste a Kindle highlight, Notion note, or chapter excerpt here (40+ chars)…"
                 className="w-full resize-none rounded-lg border border-[#E7E3DA] bg-[#FAF9F6] px-3 py-2 text-xs leading-relaxed text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#18181B] focus:outline-none"
               />
-              <p className="text-[10px] text-[#71717A]">
-                Skips OCR — starts in ~2 seconds directly with Sarvam 105B &amp; Bulbul.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] text-[#71717A]">
+                  Skips OCR. Speak or paste notes to start in ~2s.
+                </p>
+                <DictateButton
+                  language={language}
+                  onText={(clean) => {
+                    setPastedText((prev) => (prev.trim() ? `${prev.trim()} ${clean}` : clean));
+                    setError(null);
+                  }}
+                  onError={(msg) => setError(msg)}
+                />
+              </div>
             </div>
           ) : (
           <>
@@ -750,7 +762,7 @@ export default function HomePage() {
           </div>
           <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E7E3DA] bg-[#FAF9F6] px-4 py-2.5 text-[10px] text-[#52525B]">
             <span className="mr-1 font-semibold uppercase tracking-wider text-[#18181B]">
-              6 Sarvam APIs:
+              7 Sarvam APIs:
             </span>
             <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
               Document AI
@@ -769,6 +781,9 @@ export default function HomePage() {
             </span>
             <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
               Translate
+            </span>
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
+              Dictate
             </span>
           </div>
         </section>

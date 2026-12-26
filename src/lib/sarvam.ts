@@ -302,6 +302,47 @@ export async function synthesizeWithBulbul(params: {
   type TtsSpeaker = Parameters<SarvamAIClient["textToSpeech"]["convert"]>[0]["speaker"];
   type TtsModel = Parameters<SarvamAIClient["textToSpeech"]["convert"]>[0]["model"];
 
+  if (langConfig.preferV3Tts) {
+    try {
+      const client = getSarvamClient("tts", params.apiKeyOverride);
+      const res = await client.textToSpeech.convert({
+        text: params.text.slice(0, 2000),
+        language_code: langConfig.ttsCode,
+        model: "bulbul:v3",
+        speaker: personaConfig.speaker,
+        pace: personaConfig.pace,
+        pitch: personaConfig.pitch,
+        enable_preprocessing: true,
+      });
+      const audioBase64 = res.audios?.[0];
+      return {
+        audioBase64,
+        mimeType: "audio/wav",
+        trace: {
+          step: "bulbul",
+          label: "Bulbul TTS",
+          model: `bulbul:v3 (${personaConfig.speaker})`,
+          mode: audioBase64 ? "live" : "fallback",
+          latencyMs: Date.now() - started,
+          detail: audioBase64 ? `${Math.round(audioBase64.length / 1024)} KB wav` : "No audio returned",
+        },
+      };
+    } catch (v3Err) {
+      return {
+        audioBase64: undefined,
+        mimeType: "audio/wav",
+        trace: {
+          step: "bulbul",
+          label: "Bulbul TTS",
+          model: "bulbul:v3",
+          mode: "fallback",
+          latencyMs: Date.now() - started,
+          detail: v3Err instanceof Error ? v3Err.message.slice(0, 60) : "TTS fallback",
+        },
+      };
+    }
+  }
+
   try {
     const client = getSarvamClient("tts", params.apiKeyOverride);
     const res = await client.textToSpeech.convert({
@@ -529,6 +570,53 @@ export async function translateWithSarvam(params: {
       },
     };
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sarvam Dictate (Clean Voice-to-Notes for Paste Notes)                      */
+/* -------------------------------------------------------------------------- */
+
+export async function dictateWithSarvam(params: {
+  audioBuffer: Buffer;
+  filename: string;
+  contentType: string;
+  language: SupportedLanguage;
+  apiKeyOverride?: string;
+}): Promise<{ text: string; transcript: string; trace: ApiTraceEntry }> {
+  const started = Date.now();
+  const langConfig = LANGUAGE_CONFIGS[params.language];
+  const client = getSarvamClient("stt", params.apiKeyOverride);
+
+  type DictateLang = Parameters<SarvamAIClient["dictate"]["transcribe"]>[0]["language_code"];
+  const dictateLang: DictateLang =
+    langConfig.bcp47 === "od-IN" ? undefined : (langConfig.bcp47 as DictateLang);
+
+  const res = await client.dictate.transcribe({
+    file: {
+      data: params.audioBuffer,
+      filename: params.filename,
+      contentType: params.contentType,
+    },
+    ...(dictateLang ? { language_code: dictateLang } : {}),
+    mode: "codemix",
+    style: { preset: "clean" },
+  });
+
+  const cleanText = (res.text ?? res.transcript ?? "").trim();
+  const rawTranscript = (res.transcript ?? "").trim();
+
+  return {
+    text: cleanText,
+    transcript: rawTranscript,
+    trace: {
+      step: "dictate",
+      label: "Sarvam Dictate",
+      model: "dictate",
+      mode: "live",
+      latencyMs: Date.now() - started,
+      detail: `${cleanText.split(/\s+/).filter(Boolean).length} clean words`,
+    },
+  };
 }
 
 /* -------------------------------------------------------------------------- */
