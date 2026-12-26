@@ -85,6 +85,48 @@ Because every generation lives in a different economic reality—for instance, s
       ],
     },
   },
+  {
+    id: "wings-of-fire-ch1",
+    title: "Wings of Fire",
+    author: "A.P.J. Abdul Kalam",
+    chapterLabel: "Ch. 1 — Growing Up in Rameswaram",
+    readTime: "3 min debate",
+    excerpt: `I was born into a middle-class Tamil family in the island town of Rameswaram. My father, Jainulabdeen, had neither much formal education nor much wealth; despite these disadvantages, he possessed great innate wisdom and a true generosity of spirit. He had an ideal helpmate in my mother, Ashiamma.
+
+My father used to avoid all inessential comforts and luxuries. However, all necessities were provided for, in terms of food, medicine, or clothes. In fact, I would say mine was a very secure childhood, both materially and emotionally.
+
+I inherited honesty and self-discipline from my father; from my mother, I inherited faith in goodness and deep kindness. During the Second World War, when a state of emergency was declared and the train halt at Rameswaram station was suspended, my cousin Samsuddin asked me to help catch bundles of newspapers thrown from the moving train. That was how I earned my very first wages—a moment that filled me with a pride I can still feel.
+
+Whenever people came to our house in distress, my father told them that adversity always presents opportunities for introspection. He taught me that we should never compare ourselves only with those who have more; instead, we should understand our own purpose and act with humility and steady effort.`,
+    keyConcepts: [
+      "Security comes from values & simplicity, not wealth or luxury",
+      "Inheriting discipline (father) and deep kindness (mother)",
+      "First wages earned catching newspaper bundles during WWII",
+      "Adversity is an opportunity for introspection, not despair",
+    ],
+    sampleAnswers: {
+      English: [
+        "Kalam says his family wasn't rich, yet he had a very secure childhood because his parents provided every real necessity while avoiding luxury, giving him honesty, discipline, and kindness.",
+        "His father believed adversity always opens a door for introspection. Instead of complaining when times got tough, Kalam learned to look inward and focus on purposeful effort.",
+        "When the train stopped halting at Rameswaram during World War II, he helped his cousin catch newspaper bundles thrown from the moving train to earn his very first wages.",
+      ],
+      Hinglish: [
+        "Kalam batate hain ki unki family wealthy nahi thi, par phir bhi unka childhood bahut secure tha. Father ne honesty aur discipline diya, aur mother ne kindness aur goodness mein faith.",
+        "Jab mushkil waqt aata tha, toh unke father kehte the ki adversity introspection ka mauka hoti hai—apne andar jhaankne aur grow karne ka chance.",
+        "Second World War ke time jab train Rameswaram pe rukna band hui, toh unhone chalti train se newspaper bundles pakadne mein help karke apni pehli kamai ki.",
+      ],
+      Hindi: [
+        "कलाम बताते हैं कि उनका परिवार अमीर नहीं था, फिर भी उनका बचपन बहुत सुरक्षित था। पिता ने उन्हें ईमानदारी और अनुशासन दिया और माँ ने दयालुता तथा अच्छाई में विश्वास सिखाया।",
+        "उनके पिता का मानना था कि कठिन समय हमेशा आत्मचिंतन का अवसर देता है। इसलिए मुश्किलों में घबराने के बजाय खुद को बेहतर बनाने पर ध्यान देना चाहिए।",
+        "द्वितीय विश्व युद्ध के दौरान जब ट्रेन रामेश्वरम में रुकना बंद हुई, तो उन्होंने चलती ट्रेन से अख़बार के बंडल पकड़कर अपनी पहली कमाई की।",
+      ],
+      Marathi: [
+        "कलाम सांगतात की त्यांचे कुटुंब श्रीमंत नव्हते, तरीही त्यांचे बालपण अत्यंत सुरक्षित होते. वडिलांकडून प्रामाणिकपणा व शिस्त, आणि आईकडून दयाळूपणा व चांगुलपणावरचा विश्वास मिळाला.",
+        "त्यांच्या वडिलांचा असा विश्वास होता की संकटकाळ हा नेहमी आत्मपरीक्षणाची संधी देतो. अडचणींमुळे खचून न जाता स्वतःच्या उद्देशावर लक्ष केंद्रित करावे.",
+        "दुसऱ्या महायुद्धाच्या काळात रामेश्वरम येथे रेल्वे थांबणे बंद झाले, तेव्हा चालत्या रेल्वेतून फेकलेले वृत्तपत्रांचे गठ्ठे पकडून त्यांनी आपली पहिली कमाई केली.",
+      ],
+    },
+  },
 ];
 
 export function getSampleChapterById(id: string): SampleChapter | undefined {

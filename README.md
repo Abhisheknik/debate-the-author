@@ -2,6 +2,8 @@
 
 > **Sarvam AI Year-End Hackathon — Read More Books Track**
 > Don't just summarize books. **Defend what you read out loud in 3 voice turns** across **10 Indian languages** — powered by **6 live Sarvam AI products**.
+>
+> **[▶ Watch Live Demo Video](https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view)**
 
 ---
 
@@ -20,7 +22,7 @@ Cognitive psychology shows the opposite works far better: **active recall (retri
 1. **Choose a Chapter Source (`/`)**
    - **Snap or upload** a photo of a physical book page or PDF (*Document AI* extracts the text)
    - **Paste notes** (Kindle highlights, Notion notes, or web articles — skips OCR and starts in ~2 seconds)
-   - **Pick a built-in sample** (*Atomic Habits Ch. 1* or *The Psychology of Money Ch. 1*)
+   - **Pick a built-in sample** (*Atomic Habits Ch. 1*, *The Psychology of Money Ch. 1*, or *Wings of Fire Ch. 1*)
    - Choose any of **10 Indian languages** and a sparring persona: **The Author**, **The Skeptic**, or **10-Year-Old** (Feynman clarity mode).
 2. **Defend It Out Loud (`/debate`)**
    - The persona opens with 1 sharp question spoken via **Sarvam's latest TTS model**.

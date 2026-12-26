@@ -13,6 +13,7 @@ import {
   KeyRound,
   Loader2,
   Mic,
+  Play,
   Scale,
   Sparkles,
   Swords,
@@ -71,6 +72,7 @@ export default function HomePage() {
   const [userApiKey, setUserApiKeyState] = useState("");
   const [freeRemaining, setFreeRemaining] = useState<number | null>(null);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -418,13 +420,23 @@ export default function HomePage() {
             </p>
           </div>
 
-          <a
-            href="#start-debate"
-            className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-[#18181B] bg-[#18181B] px-4 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A] lg:self-end"
-          >
-            <span>Try a 3-min debate</span>
-            <span aria-hidden="true">↓</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2 lg:self-end">
+            <button
+              type="button"
+              onClick={() => setDemoModalOpen(true)}
+              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#CFC9BC] bg-white px-4 text-xs font-medium text-[#18181B] transition-colors hover:border-[#18181B]"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              <span>Watch Demo</span>
+            </button>
+            <a
+              href="#start-debate"
+              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#18181B] bg-[#18181B] px-4 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A]"
+            >
+              <span>Try a 3-min debate</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
         </div>
 
         {/* 3-Stat Proof Bar */}
@@ -633,7 +645,8 @@ export default function HomePage() {
           <div className="flex flex-col gap-2.5">
             {SAMPLE_CHAPTERS.map((chapter, idx) => {
               const selected = !uploadedFile && selectedSampleId === chapter.id;
-              const spineColor = idx === 0 ? "bg-amber-600" : "bg-emerald-700";
+              const spineColor =
+                idx === 0 ? "bg-amber-600" : idx === 1 ? "bg-emerald-700" : "bg-sky-700";
               return (
                 <button
                   key={chapter.id}
@@ -750,7 +763,7 @@ export default function HomePage() {
               2. Debate Language
             </label>
             <span className="text-[10px] font-medium text-[#71717A]">
-              Sarvam's latest TTS model
+              Sarvam&apos;s latest TTS model
             </span>
           </div>
           <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#E7E3DA] bg-white p-1.5 sm:grid-cols-3 lg:grid-cols-2">
@@ -944,6 +957,58 @@ export default function HomePage() {
         onClose={() => setKeyModalOpen(false)}
         onSave={handleSaveUserKey}
       />
+
+      {demoModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/60 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Live demo video"
+          onClick={() => setDemoModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#E7E3DA] bg-[#FAF9F6] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E7E3DA] px-4 py-3">
+              <div>
+                <p className="font-serif text-base font-medium text-[#18181B]">
+                  Debate the Author — Live Demo
+                </p>
+                <p className="text-[11px] text-[#52525B]">
+                  Full flow across 6 Sarvam AI products
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href="https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full border border-[#E7E3DA] bg-white px-2.5 py-1 text-[11px] font-medium text-[#18181B] hover:border-[#18181B]"
+                >
+                  Open in Drive
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setDemoModalOpen(false)}
+                  aria-label="Close demo video"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E7E3DA] bg-white text-[#52525B] hover:text-[#18181B]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="aspect-video w-full bg-[#18181B]">
+              <iframe
+                src="https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/preview"
+                title="Debate the Author Live Demo"
+                allow="autoplay; fullscreen"
+                className="h-full w-full"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
