@@ -1,81 +1,154 @@
 # Debate the Author
 
 > **Sarvam AI Year-End Hackathon — Read More Books Track**
-> Flip passive book summarizing into a crisp, 3-minute **active recall voice debate** across Indian languages.
+> Don't just summarize books. **Defend what you read out loud in 3 voice turns** across **10 Indian languages** — powered by **6 live Sarvam AI products**.
 
-## Core Flow
+---
 
-1. **Screen 1 — Snap / Pick (`/`)**: Snap a photo of a physical book page or upload a PDF (or pick a built-in sample chapter: *Atomic Habits Ch. 1* or *The Psychology of Money Ch. 1*), choose a language (`English | Hinglish | Hindi | Marathi`), and pick a sparring persona (`The Author | The Skeptic | 10-Year-Old`).
-2. **Screen 2 — Voice Debate Room (`/debate`)**: The AI opens with 1 sharp question (text + spoken audio via **Bulbul v3**). You speak a 30–60s explanation (or tap **"Try sample voice answer"** for silent testing). **Saaras v4 (`codemix`)** transcribes, **Sarvam 105B** critiques against the chapter text, and asks sharp follow-ups — strictly capped at **3 turns**.
-3. **Screen 3 — Blind-Spot Radar Card (`/radar`)**: A shareable receipt card showing your recall score (`/10`), persona survived, **Nailed It** (green), **Blind Spot** (amber), optional **Misconception** (red), and a **3-Point Takeaway Memory Card** with Copy / Share actions.
+## Why This Exists
 
-Toggle the **"Show API Flow"** pill in the header on any screen to inspect which Sarvam AI models power the current step and whether each call ran `live` or in `demo fallback` mode.
+Most AI book apps give you a 5-bullet summary. It feels productive, yet creates an *illusion of competence* — most readers forget what they read within days.
 
-## Sarvam AI Architecture
+Cognitive psychology shows the opposite works far better: **active recall (retrieval practice)** produces roughly **50% higher 1-week retention** than passive rereading *(Roediger & Karpicke, 2006)*.
 
-| Step | Route | Sarvam AI Model (`sarvamai` SDK) |
-|---|---|---|
-| Page OCR | `POST /api/sessions` | Document AI (`client.docAi.parse` → `getStatus` → `getResults`) |
-| Opening Question | `POST /api/sessions` | `sarvam-105b` (`client.chat.completions`) |
-| Voice Question | `POST /api/sessions` | `bulbul:v3` (`client.textToSpeech.convert`) |
-| Voice Transcription | `POST /api/sessions/[id]/turn` | `saaras:v4`, `mode: "codemix"` (`client.speechToText.transcribe`) |
-| Critique & Follow-up | `POST /api/sessions/[id]/turn` | `sarvam-105b` + `bulbul:v3` |
-| Blind-Spot Radar JSON | `POST /api/sessions/[id]/finish` | `sarvam-105b` (`response_format: { type: "json_object" }`) |
+**Debate the Author** turns any book page, PDF, or Kindle highlight into a crisp **3-minute voice sparring session** in the language you actually think in.
 
-## Quick Start
+---
+
+## How to Approach the Product (3 Easy Steps)
+
+1. **Choose a Chapter Source (`/`)**
+   - **Snap or upload** a photo of a physical book page or PDF (*Document AI* extracts the text)
+   - **Paste notes** (Kindle highlights, Notion notes, or web articles — skips OCR and starts in ~2 seconds)
+   - **Pick a built-in sample** (*Atomic Habits Ch. 1* or *The Psychology of Money Ch. 1*)
+   - Choose any of **10 Indian languages** and a sparring persona: **The Author**, **The Skeptic**, or **10-Year-Old** (Feynman clarity mode).
+2. **Defend It Out Loud (`/debate`)**
+   - The persona opens with 1 sharp question spoken via **Bulbul v4 Flash**.
+   - Tap to speak (live mic waveform!) or click **"Try sample voice answer"** for silent testing.
+   - **Saaras (`codemix`)** transcribes your natural mixed-language speech and displays it right on screen.
+   - **Sarvam 105B** critiques your answer immediately while the follow-up voice loads in parallel — strictly capped at **3 turns**.
+3. **Review Your Blind-Spot Radar (`/radar`)**
+   - Get a recall score (`/10`), **4-dimension mastery bars** (*Recall · Depth · Clarity · Defense*), and **Sarvam Prism** calibrated probabilities (*Thesis % · Error risk % · depth*).
+   - See **Nailed It** (green), **Blind Spot** (amber) with the **verbatim quote from the page**, optional **Misconception** (red), and **3-Point Takeaways**.
+   - Tap **`Translate quote`** (**Sarvam Translate**), **`Listen to 15s Blind-Spot Debrief`** (**Bulbul v4 Flash**), **`PNG`** to export a shareable card, or **`Rematch Blind Spot`** for a focused 2-turn rematch.
+
+Every completed debate saves locally to **Your Bookshelf** with **`Due`** (3+ days) and **`Review`** (`< 7/10`) badges for spaced repetition.
+
+---
+
+## 6 Sarvam AI Products Working Together
+
+| Product | Model / Endpoint | Where It Runs | What It Does |
+|---|---|---|---|
+| **Document AI** | `sarvam-vision-v1` (`client.docAi.parse`) | `POST /api/sessions` | Reads uploaded book photos & PDFs in reading order |
+| **Saaras STT** | `saaras:v4`, `mode: "codemix"` | `POST /api/sessions/[id]/turn` | Transcribes spoken English, Hinglish & Indic answers |
+| **Sarvam 105B** | `sarvam-105b-conversations` | `sessions`, `turn`, `finish` | Drives persona follow-ups & Blind-Spot Radar JSON |
+| **Bulbul TTS** | `bulbul:v4-flash` (fallback `bulbul:v3`) | `sessions`, `turn`, `POST /api/tts` | Sub-450ms native voices across 10 Indian languages |
+| **Sarvam Prism** | `sarvam-prism` (`client.decisions.create`) | `POST /api/sessions/[id]/finish` | Parallel calibrated probability scoring (`Thesis %`, `Error risk %`, `depth`) |
+| **Sarvam Translate** | `client.text.translate` | `POST /api/translate` | 1-tap verbatim quote translation into your language |
+
+> Toggle **Show API Flow** in the header on any screen to inspect live status (`● live` vs `○ demo`) and latency for every call.
+
+### Supported Languages (10)
+English · Hinglish · Hindi · Marathi · Tamil · Telugu · Bengali · Kannada · Gujarati · Malayalam
+
+---
+
+## Quick Start (Local Setup in 2 Minutes)
+
+### 1. Clone & install
+```bash
+git clone https://github.com/Abhisheknik/debate-the-author.git
+cd debate-the-author
+npm install
+```
+
+### 2. Add your Sarvam AI API key
+Get a key from the [Sarvam Dashboard](https://dashboard.sarvam.ai). **One key works across all 6 products.**
 
 ```bash
-npm install
 cp .env.example .env.local
-# Add your per-product Sarvam AI keys (or a single shared SARVAM_API_KEY fallback) inside .env.local
+```
+
+Open `.env.local` and set:
+```env
+SARVAM_API_KEY=your_sarvam_api_key_here
+```
+
+*(Optional: you can also set product-specific keys `SARVAM_DOC_AI_API_KEY`, `SARVAM_STT_API_KEY`, `SARVAM_LLM_API_KEY`, or `SARVAM_TTS_API_KEY`; each falls back to `SARVAM_API_KEY` automatically.)*
+
+### 3. Run locally
+```bash
 npm run dev
 ```
 
-Supported server-side environment variables:
+Open [http://localhost:3000](http://localhost:3000).
+- Without a key, the app still runs cleanly in **demo preview mode**.
+- On the live site, visitors get **5 free demo debates** (persisted via cookie + `localStorage` + per-IP safeguard), or can click the header **Credits / Key** pill to **Bring Your Own Key** (stored only in their browser).
 
-| Variable | Product |
-|---|---|
-| `SARVAM_DOC_AI_API_KEY` | Document AI (`sarvam-vision-v1`) |
-| `SARVAM_STT_API_KEY` | Saaras STT (`saaras:v4`, `codemix`) |
-| `SARVAM_LLM_API_KEY` | Sarvam 105B (`sarvam-105b`) |
-| `SARVAM_TTS_API_KEY` | Bulbul TTS (`bulbul:v3`) |
-| `SARVAM_API_KEY` | Optional shared fallback if any product key above is omitted |
+---
 
-Open [http://localhost:3000](http://localhost:3000). The UI renders inside a crisp centered mobile shell (`max-w-md`) even on desktop browsers, and includes `public/manifest.json` so you can install it to your phone home screen.
+## Testing on Your Phone
 
-> **Note:** All Sarvam API keys are strictly server-side and never exposed to client components. If a key is not configured yet, that step gracefully runs in a clearly labeled **demo preview mode** so you can still test the full 3-turn flow end-to-end.
+Camera capture and microphone recording require **HTTPS** on mobile browsers (iOS Safari & Android Chrome block the mic over plain HTTP).
 
-## Folder Structure
+- **Recommended:** Deploy to Vercel (gives instant HTTPS + PWA home-screen install via `public/manifest.json`).
+- **Local tunnel option:** Run `npx localtunnel --port 3000` and open the `https://` URL on your phone.
+
+---
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. Import it at [vercel.com/new](https://vercel.com/new).
+3. Add **`SARVAM_API_KEY`** under **Project Settings → Environment Variables**.
+4. Click **Deploy**.
+
+Sessions automatically rehydrate from a compact client snapshot across serverless cold starts, so debates never fail with `404` mid-turn.
+
+---
+
+## Project Structure
 
 ```text
 debate-the-author/
 ├── .env.example
 ├── public/
 │   ├── icon.svg
-│   └── manifest.json
+│   └── manifest.json             # PWA metadata for mobile install
 ├── src/
 │   ├── lib/
-│   │   ├── sarvam.ts           # Shared SarvamAIClient singleton & API helpers
-│   │   ├── store.ts            # Typed in-memory Map session store
-│   │   ├── samples.ts          # Atomic Habits Ch.1 & Psychology of Money Ch.1
-│   │   ├── prompts.ts          # Persona & Blind-Spot Radar JSON prompts
-│   │   └── types.ts            # Shared TypeScript interfaces
+│   │   ├── sarvam.ts             # Shared SDK clients + all 6 Sarvam helpers & fallbacks
+│   │   ├── byok.ts               # Client BYOK key + 5-debate credit persistence
+│   │   ├── store.ts              # In-memory Map session store (with snapshot fallback)
+│   │   ├── samples.ts            # Atomic Habits Ch.1 & Psychology of Money Ch.1
+│   │   ├── prompts.ts            # Persona, follow-up & Blind-Spot Radar JSON prompts
+│   │   └── types.ts              # 10 languages, Bulbul v4 Flash voices & shared types
 │   ├── components/
-│   │   ├── AudioPlayer.tsx     # Minimal waveform play/pause for Bulbul audio
-│   │   ├── MicRecorder.tsx     # Tap-to-toggle MediaRecorder + timer + fallback
-│   │   └── RadarCard.tsx       # Shareable Blind-Spot Radar receipt component
+│   │   ├── AudioPlayer.tsx       # Waveform audio player + Web Speech fallback
+│   │   ├── MicRecorder.tsx       # MediaRecorder + live volume meter + sample fallback
+│   │   ├── RadarCard.tsx         # Prism strip, quote translate, 15s debrief & PNG export
+│   │   └── ApiKeyModal.tsx       # Bring Your Own Key modal
 │   └── app/
-│       ├── layout.tsx          # Mobile-first shell + Newsreader & Inter fonts
-│       ├── page.tsx            # Screen 1: Snap / Pick / Language / Persona
-│       ├── debate/page.tsx     # Screen 2: Live 3-Turn Voice Debate Room
-│       ├── radar/page.tsx      # Screen 3: Blind-Spot Radar Card
-│       └── api/sessions/
-│           ├── route.ts            # POST: Document AI -> 105B -> Bulbul
-│           ├── [id]/turn/route.ts  # POST: Saaras -> 105B -> Bulbul
-│           └── [id]/finish/route.ts# POST: 105B -> Blind-Spot Radar JSON
+│       ├── layout.tsx            # Responsive paper-desk shell (phone → desktop)
+│       ├── page.tsx              # Hero + Snap / Paste / Samples + Bookshelf
+│       ├── debate/page.tsx       # Live 3-turn voice debate room
+│       ├── radar/page.tsx        # Blind-Spot Radar receipt + 2-turn Rematch
+│       └── api/
+│           ├── sessions/route.ts             # POST: Document AI -> 105B -> Bulbul
+│           ├── sessions/[id]/turn/route.ts   # POST: Saaras -> 105B (deferTts option)
+│           ├── sessions/[id]/finish/route.ts # POST: 105B + Sarvam Prism in parallel
+│           ├── tts/route.ts                  # POST: Parallel Bulbul v4 Flash audio
+│           └── translate/route.ts            # POST: Sarvam Translate for quotes
 └── README.md
 ```
 
-## Deploy
+---
 
-Works out-of-the-box on Vercel: push this repo, add `SARVAM_API_KEY` in Environment Variables, and deploy.
+## Scripts
+
+```bash
+npm run dev      # Start local dev server
+npm run lint     # Run ESLint
+npm run build    # Verify TypeScript & production build
+```
