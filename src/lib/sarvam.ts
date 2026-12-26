@@ -300,13 +300,14 @@ export async function synthesizeWithBulbul(params: {
 
   const v4Speaker = langConfig.v4Speakers[params.persona] ?? personaConfig.speaker;
   type TtsSpeaker = Parameters<SarvamAIClient["textToSpeech"]["convert"]>[0]["speaker"];
+  type TtsModel = Parameters<SarvamAIClient["textToSpeech"]["convert"]>[0]["model"];
 
   try {
     const client = getSarvamClient("tts", params.apiKeyOverride);
     const res = await client.textToSpeech.convert({
       text: params.text.slice(0, 2000),
       language_code: langConfig.ttsCode,
-      model: "bulbul:v4-pro",
+      model: "bulbul:v4-pro" as TtsModel,
       speaker: v4Speaker as TtsSpeaker,
       pace: personaConfig.pace,
       enable_preprocessing: true,
