@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { MicRecorder } from "@/components/MicRecorder";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { buildSarvamHeaders } from "@/lib/byok";
 import { getSampleChapterById, SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
@@ -338,18 +339,21 @@ function DebateRoomContent() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowApiFlow((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-            showApiFlow
-              ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
-              : "border-[#E5E7EB] bg-white text-[#52525B]"
-          }`}
-        >
-          <Cpu className="h-3 w-3" />
-          <span>API</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setShowApiFlow((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              showApiFlow
+                ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
+                : "border-[#E5E7EB] bg-white text-[#52525B]"
+            }`}
+          >
+            <Cpu className="h-3 w-3" />
+            <span>API</span>
+          </button>
+        </div>
       </header>
 
       {/* API Flow Inspector */}
@@ -451,17 +455,26 @@ function DebateRoomContent() {
           </section>
         )}
 
-        {/* Current AI Question Card */}
+        {/* Current AI Question Card — styled like an open book page with ribbon bookmark */}
         {latestAiTurn && (
-          <section className="paper-card animate-soft-fade flex flex-col gap-3.5 rounded-2xl border border-[#E7E3DA] border-t-2 border-t-[#18181B] bg-white p-5 lg:p-6">
-            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52525B]">
-              <span>{personaConfig.name} asks</span>
+          <section className="paper-card book-ribbon animate-soft-fade flex flex-col gap-3.5 rounded-2xl border border-[#E7E3DA] border-t-2 border-t-[#18181B] bg-white p-5 lg:p-7">
+            <div className="flex items-center justify-between pr-8 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52525B]">
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="text-[#B45309]">§</span>
+                <span>{personaConfig.name} asks</span>
+              </span>
               <span className="rounded-full bg-[#F4F1EA] px-2 py-0.5 text-[10px] text-[#18181B]">
                 Round {latestAiTurn.turnNumber}/{session.maxTurns}
               </span>
             </div>
 
-            <p className="font-serif text-[23px] font-normal leading-[1.35] text-[#18181B] lg:text-[26px]">
+            <p
+              className={`font-serif text-[23px] font-normal leading-[1.42] text-[#18181B] lg:text-[26px] ${
+                session.language === "English" || session.language === "Hinglish"
+                  ? "book-dropcap"
+                  : ""
+              }`}
+            >
               {latestAiTurn.text}
             </p>
 

@@ -4,7 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpen, Cpu, RotateCcw } from "lucide-react";
 import { RadarCard } from "@/components/RadarCard";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { buildSarvamHeaders } from "@/lib/byok";
+import { getUiStrings } from "@/lib/i18n";
 import type {
   ApiTraceEntry,
   CreateSessionResponse,
@@ -102,6 +104,7 @@ function RadarPageContent() {
     );
   }
 
+  const ui = getUiStrings(snapshot.language);
   return (
     <div className="flex flex-1 flex-col">
       {/* Header */}
@@ -129,18 +132,21 @@ function RadarPageContent() {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowApiFlow((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-            showApiFlow
-              ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
-              : "border-[#E7E3DA] bg-white text-[#52525B]"
-          }`}
-        >
-          <Cpu className="h-3 w-3" />
-          <span>Show API Flow</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setShowApiFlow((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              showApiFlow
+                ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
+                : "border-[#E7E3DA] bg-white text-[#52525B]"
+            }`}
+          >
+            <Cpu className="h-3 w-3" />
+            <span>Show API Flow</span>
+          </button>
+        </div>
       </header>
 
       {showApiFlow && (
@@ -200,7 +206,7 @@ function RadarPageContent() {
           className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[#18181B] bg-white px-5 text-sm font-medium text-[#18181B] transition-colors hover:bg-[#18181B] hover:text-[#FAF9F6]"
         >
           <RotateCcw className="h-4 w-4" />
-          <span>Debate Another Chapter</span>
+          <span>{ui.debateAnother}</span>
         </button>
         </div>
       </footer>

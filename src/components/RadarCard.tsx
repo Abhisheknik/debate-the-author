@@ -20,6 +20,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { buildSarvamHeaders } from "@/lib/byok";
+import { getUiStrings } from "@/lib/i18n";
 import type { PersonaId, RadarCardData, SupportedLanguage } from "@/lib/types";
 
 interface RadarCardProps {
@@ -89,6 +90,7 @@ export function RadarCard({
   const debriefAudioRef = useRef<HTMLAudioElement | null>(null);
   const [translatedQuote, setTranslatedQuote] = useState<string | null>(null);
   const [translatingQuote, setTranslatingQuote] = useState(false);
+  const ui = getUiStrings(language);
 
   const handleTranslateQuote = async () => {
     if (!radar.blindSpot.quote || translatedQuote) return;
@@ -588,7 +590,7 @@ export function RadarCard({
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>What You Got Right</span>
+              <span>{ui.gotRight}</span>
             </div>
             <p className="mt-1 text-sm font-semibold text-emerald-950">
               {radar.nailedIt.concept}
@@ -602,7 +604,7 @@ export function RadarCard({
           <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5" />
-              <span>What You Missed</span>
+              <span>{ui.missed}</span>
             </div>
             <p className="mt-1 text-sm font-semibold text-amber-950">
               {radar.blindSpot.concept}
@@ -613,9 +615,9 @@ export function RadarCard({
             {radar.blindSpot.quote && (
               <div className="mt-2.5 flex flex-col gap-1.5 border-t border-amber-200/80 pt-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800/80">
-                  From the book
+                  {ui.fromBook}
                 </p>
-                <div className="flex items-start gap-1.5 text-[11px] italic leading-snug text-amber-900">
+                <div className="book-margin-quote flex items-start gap-1.5 text-[11px] italic leading-snug text-amber-900">
                   <Quote className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>&ldquo;{translatedQuote ?? radar.blindSpot.quote}&rdquo;</span>
                 </div>
@@ -643,7 +645,7 @@ export function RadarCard({
             <div className="rounded-xl border border-red-200 bg-red-50/75 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-red-800">
                 <XCircle className="h-3.5 w-3.5" />
-                <span>One Thing to Fix</span>
+                <span>{ui.oneFix}</span>
               </div>
               <p className="mt-1 text-sm font-semibold text-red-950">
                 {radar.misconception.concept}
@@ -654,7 +656,7 @@ export function RadarCard({
               {radar.misconception.quote && (
                 <div className="mt-2.5 flex flex-col gap-1 border-t border-red-200/80 pt-2">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-red-800/80">
-                    What you said
+                    {ui.whatYouSaid}
                   </p>
                   <div className="flex items-start gap-1.5 text-[11px] italic leading-snug text-red-900">
                     <Quote className="mt-0.5 h-3 w-3 shrink-0" />
@@ -670,7 +672,7 @@ export function RadarCard({
         <div className="border-t border-dashed border-[#E5E7EB] bg-[#FAF9F6] px-5 py-4">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52525B]">
             <BookmarkCheck className="h-3.5 w-3.5" />
-            <span>3-Point Takeaway Memory Card</span>
+            <span>{ui.takeawaysTitle}</span>
           </div>
           <ol className="mt-3 flex flex-col gap-2.5">
             {radar.takeaways.map((point, idx) => (

@@ -23,6 +23,7 @@ import type { BookSearchResult } from "@/app/api/books/search/route";
 import { ApiKeyModal } from "@/components/ApiKeyModal";
 import { DictateButton } from "@/components/DictateButton";
 import { BookCoverThumb, PersonaAvatar } from "@/components/LiteraryVisuals";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   buildSarvamHeaders,
   getFreeDebatesRemaining,
@@ -31,6 +32,7 @@ import {
   MAX_FREE_DEBATES,
   setUserApiKey,
 } from "@/lib/byok";
+import { getUiStrings } from "@/lib/i18n";
 import { SAMPLE_CHAPTERS } from "@/lib/samples";
 import {
   LANGUAGE_CONFIGS,
@@ -59,6 +61,8 @@ export default function HomePage() {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const greetingAudioRef = useRef<HTMLAudioElement | null>(null);
+  const greetingCacheRef = useRef<Map<SupportedLanguage, string>>(new Map());
 
   const [selectedSampleId, setSelectedSampleId] = useState<string>(SAMPLE_CHAPTERS[0].id);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -71,6 +75,7 @@ export default function HomePage() {
   const [isSearchingBooks, setIsSearchingBooks] = useState(false);
   const [selectedBook, setSelectedBook] = useState<BookSearchResult | null>(null);
   const [language, setLanguage] = useState<SupportedLanguage>("Hinglish");
+  const ui = getUiStrings(language);
   const [persona, setPersona] = useState<PersonaId>("author");
   const [showApiFlow, setShowApiFlow] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -115,6 +120,48 @@ export default function HomePage() {
       window.removeEventListener("focus", syncClientState);
     };
   }, []);
+
+  const handleSelectLanguage = (lang: SupportedLanguage) => {
+    setLanguage(lang);
+    const playDataUrl = (src: string) => {
+      if (greetingAudioRef.current) {
+        greetingAudioRef.current.pause();
+        greetingAudioRef.current = null;
+      }
+      const audio = new Audio(src);
+      greetingAudioRef.current = audio;
+      void audio.play().catch(() => {
+        // Ignore browser autoplay restrictions
+      });
+    };
+
+    const cached = greetingCacheRef.current.get(lang);
+    if (cached) {
+      playDataUrl(cached);
+      return;
+    }
+
+    const greetingText = getUiStrings(lang).greeting;
+    void fetch("/api/tts", {
+      method: "POST",
+      headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        text: greetingText,
+        language: lang,
+        persona,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { audioBase64?: string; audioMimeType?: string } | null) => {
+        if (!data?.audioBase64) return;
+        const src = `data:${data.audioMimeType || "audio/wav"};base64,${data.audioBase64}`;
+        greetingCacheRef.current.set(lang, src);
+        playDataUrl(src);
+      })
+      .catch(() => {
+        // Non-critical greeting
+      });
+  };
 
   const handleSaveUserKey = (nextKey: string) => {
     setUserApiKey(nextKey);
@@ -401,6 +448,7 @@ export default function HomePage() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <ThemeToggle />
           <button
             type="button"
             onClick={() => {
@@ -462,14 +510,14 @@ export default function HomePage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
           <div className="max-w-2xl">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B45309]">
-              Voice Reading Companion
+              {ui.eyebrow}
             </p>
             <h1 className="mt-2 font-serif text-[28px] font-medium leading-[1.12] tracking-tight text-[#18181B] sm:text-[34px] lg:text-[40px]">
-              Don&apos;t just summarize books.{" "}
-              <span className="italic text-[#B45309]">Debate the Author.</span>
+              {ui.heroTitleStart}{" "}
+              <span className="italic text-[#B45309]">{ui.heroTitleAccent}</span>
             </h1>
             <p className="mt-2.5 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
-              Turn any book page, PDF, or chapter note into a 3-turn voice conversation. Explain what you learned out loud in your own language, and get the exact idea you missed.
+              {ui.heroSubtitle}
             </p>
           </div>
 
@@ -480,13 +528,13 @@ export default function HomePage() {
               className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#CFC9BC] bg-white px-4 text-xs font-medium text-[#18181B] transition-colors hover:border-[#18181B]"
             >
               <Play className="h-3 w-3 fill-current" />
-              <span>Watch Demo</span>
+              <span>{ui.watchDemo}</span>
             </button>
             <a
               href="#start-debate"
               className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#18181B] bg-[#18181B] px-4 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A]"
             >
-              <span>Start in 10 seconds</span>
+              <span>{ui.startIn10s}</span>
               <span aria-hidden="true">↓</span>
             </a>
           </div>
@@ -499,9 +547,9 @@ export default function HomePage() {
               <Camera className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#18181B]">1. Add a page</p>
+              <p className="text-xs font-semibold text-[#18181B]">{ui.step1Title}</p>
               <p className="mt-0.5 text-[11px] leading-snug text-[#52525B]">
-                Snap a book page, upload a PDF, dictate notes, or pick a book below.
+                {ui.step1Desc}
               </p>
             </div>
           </div>
@@ -511,9 +559,9 @@ export default function HomePage() {
               <Mic className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#18181B]">2. Explain it out loud</p>
+              <p className="text-xs font-semibold text-[#18181B]">{ui.step2Title}</p>
               <p className="mt-0.5 text-[11px] leading-snug text-[#52525B]">
-                Answer 3 quick voice questions in English, Hinglish, or your regional language.
+                {ui.step2Desc}
               </p>
             </div>
           </div>
@@ -523,9 +571,9 @@ export default function HomePage() {
               <Sparkles className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#18181B]">3. See what you missed</p>
+              <p className="text-xs font-semibold text-[#18181B]">{ui.step3Title}</p>
               <p className="mt-0.5 text-[11px] leading-snug text-[#52525B]">
-                Get a simple scorecard with the exact quote you skipped and a short audio recap.
+                {ui.step3Desc}
               </p>
             </div>
           </div>
@@ -544,7 +592,7 @@ export default function HomePage() {
         <section className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-              1. Chapter Source
+              {ui.sectionSource}
             </label>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -831,23 +879,23 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* Judge Explainer: Why Active Recall Beats Summaries */}
+        {/* Plain-English Why This Works Card */}
         <section className="paper-card overflow-hidden rounded-2xl border border-[#E7E3DA] bg-white">
           <div className="border-b border-[#E7E3DA] bg-[#FCFBF8] px-4 py-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#52525B]">
-              Why This Exists · The Shift
+              Why This Works
             </p>
           </div>
           <div className="grid grid-cols-2 divide-x divide-[#E7E3DA]">
             <div className="p-3.5">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
-                Old Way · Summaries
+                Reading a summary
               </p>
               <p className="mt-1 text-xs font-medium text-[#52525B]">
-                Read 5 bullet points passively.
+                You skim 5 bullet points.
               </p>
-              <p className="mt-1 text-[10px] leading-snug text-[#71717A]">
-                Feels productive, creates an illusion of competence — forgotten in days.
+              <p className="mt-1 text-[10.5px] leading-snug text-[#71717A]">
+                Feels easy in the moment, but most of it fades in a few days.
               </p>
             </div>
             <div className="bg-amber-50/45 p-3.5">
@@ -855,37 +903,37 @@ export default function HomePage() {
                 Debate the Author
               </p>
               <p className="mt-1 text-xs font-semibold text-[#18181B]">
-                Defend the idea out loud in 3 turns.
+                You say it in your own words.
               </p>
-              <p className="mt-1 text-[10px] leading-snug text-amber-950/80">
-                Active recall yields ~50% higher 1-week retention (Roediger &amp; Karpicke, 2006).
+              <p className="mt-1 text-[10.5px] leading-snug text-amber-950/80">
+                Explaining an idea out loud helps you actually remember it (~50% better after 1 week).
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E7E3DA] bg-[#FAF9F6] px-4 py-2.5 text-[10px] text-[#52525B]">
             <span className="mr-1 font-semibold uppercase tracking-wider text-[#18181B]">
-              7 Sarvam APIs:
+              How it runs:
             </span>
-            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              Document AI
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 text-[#52525B]">
+              <strong className="text-[#18181B]">Document AI</strong> reads page
             </span>
-            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              Saaras codemix
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 text-[#52525B]">
+              <strong className="text-[#18181B]">Saaras</strong> listens
             </span>
-            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              105B
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 text-[#52525B]">
+              <strong className="text-[#18181B]">105B</strong> debates
             </span>
-            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              Bulbul TTS
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 text-[#52525B]">
+              <strong className="text-[#18181B]">Bulbul</strong> speaks
             </span>
-            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              Sarvam Prism
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 text-[#52525B]">
+              <strong className="text-[#18181B]">Prism</strong> scores
             </span>
-            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              Translate
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 text-[#52525B]">
+              <strong className="text-[#18181B]">Translate</strong> quotes
             </span>
-            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium text-[#18181B]">
-              Dictate
+            <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 text-[#52525B]">
+              <strong className="text-[#18181B]">Dictate</strong> notes
             </span>
           </div>
         </section>
@@ -897,7 +945,7 @@ export default function HomePage() {
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-              2. Debate Language
+              {ui.sectionLanguage}
             </label>
             <span className="text-[10px] font-medium text-[#71717A]">
               Sarvam&apos;s latest TTS model
@@ -911,7 +959,7 @@ export default function HomePage() {
                 <button
                   key={lang}
                   type="button"
-                  onClick={() => setLanguage(lang)}
+                  onClick={() => handleSelectLanguage(lang)}
                   className={`flex min-h-[38px] flex-col items-center justify-center rounded-lg px-2 py-1 text-center transition-colors ${
                     active
                       ? "bg-[#18181B] text-[#FAF9F6] shadow-xs"
@@ -935,7 +983,7 @@ export default function HomePage() {
         {/* Persona Picker with minimal illustrated SVG avatars */}
         <section className="flex flex-col gap-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-            3. Sparring Persona
+            {ui.sectionPersona}
           </label>
           <div className="grid grid-cols-3 gap-2">
             {PERSONAS.map((pid) => {
@@ -976,7 +1024,7 @@ export default function HomePage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                   <History className="h-3.5 w-3.5" />
-                  <span>Your Bookshelf</span>
+                  <span>{ui.yourBookshelf}</span>
                 </div>
                 <span className="text-[10px] font-medium text-[#71717A] tabular-nums">
                   {bookshelf.length} debate{bookshelf.length === 1 ? "" : "s"} · avg {avgScore}/10
@@ -1024,7 +1072,7 @@ export default function HomePage() {
                           onClick={() => handleViewRadar(entry)}
                           className="rounded-lg border border-[#E7E3DA] bg-[#FAF9F6] px-2.5 py-1.5 text-[11px] font-medium text-[#18181B] transition-colors hover:bg-white"
                         >
-                          View
+                          {ui.view}
                         </button>
                         <button
                           type="button"
@@ -1033,7 +1081,7 @@ export default function HomePage() {
                           className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-50"
                         >
                           <RotateCcw className="h-3 w-3" />
-                          <span>Rematch</span>
+                          <span>{ui.rematch}</span>
                         </button>
                       </div>
                     </div>
@@ -1067,7 +1115,7 @@ export default function HomePage() {
               </>
             ) : (
               <>
-                <span>Start Debate</span>
+                <span>{ui.startDebate}</span>
                 <ChevronRight className="h-4 w-4" />
               </>
             )}

@@ -16,6 +16,10 @@
   --font-serif: var(--font-newsreader), "Newsreader", Georgia, serif;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   background-color: #f5f5f4;
@@ -28,6 +32,21 @@ body {
   font-family: var(--font-inter), "Inter", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes barPulse {
@@ -53,7 +72,8 @@ body {
 }
 
 .animate-soft-fade {
-  animation: softFadeUp 0.28s ease-out both;
+  animation: softFadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 .wave-bar-active {
@@ -62,15 +82,65 @@ body {
 }
 
 .paper-card {
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.22s ease;
   box-shadow:
     0 1px 2px rgba(24, 24, 27, 0.04),
     0 6px 20px -12px rgba(24, 24, 27, 0.12);
 }
 
+button,
+a {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .paper-shell {
+  position: relative;
+  background-image:
+    radial-gradient(rgba(120, 90, 50, 0.03) 0.75px, transparent 0.75px);
+  background-size: 6px 6px;
   box-shadow:
-    0 1px 3px rgba(24, 24, 27, 0.04),
-    0 24px 60px -24px rgba(24, 24, 27, 0.16);
+    1px 0 0 #E7E3DA,
+    3px 0 0 #FAF9F6,
+    4px 0 0 #DFDBD0,
+    6px 0 0 #F6F3EC,
+    7px 0 0 #D8D3C6,
+    0 24px 60px -24px rgba(24, 24, 27, 0.18);
+}
+
+.book-ribbon {
+  position: relative;
+}
+.book-ribbon::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 22px;
+  width: 14px;
+  height: 24px;
+  background: linear-gradient(180deg, #B45309 0%, #92400E 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  box-shadow: 0 2px 6px rgba(180, 83, 9, 0.35);
+  pointer-events: none;
+}
+
+.book-dropcap::first-letter {
+  font-family: var(--font-newsreader), "Newsreader", Georgia, serif;
+  float: left;
+  font-size: 2.65em;
+  line-height: 0.85;
+  padding-right: 0.14em;
+  padding-top: 0.06em;
+  color: #B45309;
+  font-weight: 600;
+}
+
+.book-margin-quote {
+  border-left: 2px solid #B45309;
+  padding-left: 0.75rem;
 }
 
 /* Subtle custom scrollbars inside mobile frame */
@@ -82,3 +152,138 @@ body {
   background: #D4D4D8;
   border-radius: 9999px;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Warm "Midnight Reading" Dark Mode (html.dark)                              */
+/* -------------------------------------------------------------------------- */
+html.dark,
+html.dark body {
+  background-color: #0E0E0C;
+  background-image:
+    radial-gradient(rgba(245, 242, 235, 0.06) 1px, transparent 1px),
+    radial-gradient(rgba(245, 158, 11, 0.035) 1px, transparent 1px);
+  color: #F5F2EB;
+}
+
+html.dark .paper-shell {
+  background-color: #161513 !important;
+  background-image:
+    radial-gradient(rgba(245, 242, 235, 0.03) 0.75px, transparent 0.75px);
+  border-color: #2D2B26 !important;
+  box-shadow:
+    1px 0 0 #262420,
+    3px 0 0 #191815,
+    4px 0 0 #2B2822,
+    0 24px 60px -24px rgba(0, 0, 0, 0.8);
+}
+
+html.dark .book-dropcap::first-letter {
+  color: #F59E0B;
+}
+
+html.dark .book-margin-quote {
+  border-left-color: #F59E0B;
+}
+
+html.dark .paper-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 6px 20px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* Surfaces */
+html.dark [class*="bg-[#FAF9F6]"] {
+  background-color: #161513 !important;
+}
+html.dark [class*="bg-[#FCFBF8]"],
+html.dark [class*="bg-[#FCFBF9]"] {
+  background-color: #1B1A17 !important;
+}
+html.dark [class*="bg-[#F4F2EC]"],
+html.dark [class*="bg-[#F4F1EA]"] {
+  background-color: #24221E !important;
+}
+html.dark [class*="bg-white"] {
+  background-color: #1F1E1A !important;
+}
+
+/* Borders */
+html.dark [class*="border-[#E5E7EB]"],
+html.dark [class*="border-[#E7E3DA]"],
+html.dark [class*="border-[#D4D4D8]"],
+html.dark [class*="border-[#CFC9BC]"] {
+  border-color: #302E28 !important;
+}
+
+/* Text */
+html.dark [class*="text-[#18181B]"] {
+  color: #F5F2EB !important;
+}
+html.dark [class*="text-[#52525B]"] {
+  color: #B8B3A8 !important;
+}
+html.dark [class*="text-[#71717A]"] {
+  color: #969084 !important;
+}
+
+/* Primary ink buttons stay crisp & high-contrast in dark mode */
+html.dark [class*="bg-[#18181B]"] {
+  background-color: #F5F2EB !important;
+  color: #161513 !important;
+}
+html.dark [class*="bg-[#18181B]"] [class*="text-[#FAF9F6]"],
+html.dark [class*="bg-[#18181B]"].text-\[\#FAF9F6\] {
+  color: #161513 !important;
+}
+
+/* Soft tinted diagnostic & accent cards */
+html.dark [class*="bg-amber-50"] {
+  background-color: rgba(180, 83, 9, 0.16) !important;
+}
+html.dark [class*="bg-amber-100"] {
+  background-color: rgba(217, 119, 6, 0.24) !important;
+}
+html.dark [class*="border-amber-200"],
+html.dark [class*="border-amber-300"] {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+html.dark [class*="text-amber-800"],
+html.dark [class*="text-amber-900"],
+html.dark [class*="text-amber-950"] {
+  color: #FCD34D !important;
+}
+
+html.dark [class*="bg-emerald-50"] {
+  background-color: rgba(5, 150, 105, 0.16) !important;
+}
+html.dark [class*="border-emerald-200"] {
+  border-color: rgba(52, 211, 153, 0.32) !important;
+}
+html.dark [class*="text-emerald-800"],
+html.dark [class*="text-emerald-900"],
+html.dark [class*="text-emerald-950"] {
+  color: #6EE7B7 !important;
+}
+
+html.dark [class*="bg-red-50"] {
+  background-color: rgba(220, 38, 38, 0.16) !important;
+}
+html.dark [class*="border-red-200"] {
+  border-color: rgba(248, 113, 113, 0.32) !important;
+}
+html.dark [class*="text-red-800"],
+html.dark [class*="text-red-900"],
+html.dark [class*="text-red-950"] {
+  color: #FCA5A5 !important;
+}
+
+html.dark input,
+html.dark textarea {
+  color: #F5F2EB !important;
+  border-color: #3A3730 !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7D786D !important;
+}
+
