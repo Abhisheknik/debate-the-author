@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Cpu, RotateCcw } from "lucide-react";
+import { ArrowLeft, BookOpen, Cpu, RotateCcw } from "lucide-react";
 import { RadarCard } from "@/components/RadarCard";
 import { buildSarvamHeaders } from "@/lib/byok";
 import type {
@@ -106,18 +106,28 @@ function RadarPageContent() {
     <div className="flex flex-1 flex-col">
       {/* Header */}
       <header className="flex items-center justify-between border-b border-[#E7E3DA] px-5 py-3.5 lg:px-8 lg:py-4">
-        <button
-          type="button"
-          onClick={() => router.push("/")}
-          className="flex items-center gap-2 text-left transition-opacity hover:opacity-80"
-        >
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#18181B] text-[#FAF9F6]">
-            <BookOpen className="h-3.5 w-3.5" />
-          </div>
-          <span className="font-serif text-[17px] font-medium tracking-tight text-[#18181B]">
-            Debate Receipt
-          </span>
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            aria-label="Back to home"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E7E3DA] bg-white text-[#18181B] transition-colors hover:border-[#18181B]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="flex items-center gap-2 text-left transition-opacity hover:opacity-80"
+          >
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#18181B] text-[#FAF9F6]">
+              <BookOpen className="h-3.5 w-3.5" />
+            </div>
+            <span className="font-serif text-[17px] font-medium tracking-tight text-[#18181B]">
+              Debate Receipt
+            </span>
+          </button>
+        </div>
 
         <button
           type="button"
