@@ -584,11 +584,11 @@ export function RadarCard({
 
         {/* Diagnostic breakdown */}
         <div className="flex flex-col gap-2.5 px-5 pb-4">
-          {/* Nailed It */}
+          {/* What you got right */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Nailed It</span>
+              <span>What You Got Right</span>
             </div>
             <p className="mt-1 text-sm font-semibold text-emerald-950">
               {radar.nailedIt.concept}
@@ -598,11 +598,11 @@ export function RadarCard({
             </p>
           </div>
 
-          {/* Blind Spot */}
+          {/* What you missed */}
           <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5" />
-              <span>Blind Spot</span>
+              <span>What You Missed</span>
             </div>
             <p className="mt-1 text-sm font-semibold text-amber-950">
               {radar.blindSpot.concept}
@@ -612,6 +612,9 @@ export function RadarCard({
             </p>
             {radar.blindSpot.quote && (
               <div className="mt-2.5 flex flex-col gap-1.5 border-t border-amber-200/80 pt-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800/80">
+                  From the book
+                </p>
                 <div className="flex items-start gap-1.5 text-[11px] italic leading-snug text-amber-900">
                   <Quote className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>&ldquo;{translatedQuote ?? radar.blindSpot.quote}&rdquo;</span>
@@ -635,12 +638,12 @@ export function RadarCard({
             )}
           </div>
 
-          {/* Misconception (optional) */}
+          {/* One thing to fix (optional) */}
           {radar.misconception && (
             <div className="rounded-xl border border-red-200 bg-red-50/75 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-red-800">
                 <XCircle className="h-3.5 w-3.5" />
-                <span>Misconception</span>
+                <span>One Thing to Fix</span>
               </div>
               <p className="mt-1 text-sm font-semibold text-red-950">
                 {radar.misconception.concept}
@@ -649,9 +652,14 @@ export function RadarCard({
                 {radar.misconception.correction}
               </p>
               {radar.misconception.quote && (
-                <div className="mt-2.5 flex items-start gap-1.5 border-t border-red-200/80 pt-2 text-[11px] italic leading-snug text-red-900">
-                  <Quote className="mt-0.5 h-3 w-3 shrink-0" />
-                  <span>&ldquo;{radar.misconception.quote}&rdquo;</span>
+                <div className="mt-2.5 flex flex-col gap-1 border-t border-red-200/80 pt-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-red-800/80">
+                    What you said
+                  </p>
+                  <div className="flex items-start gap-1.5 text-[11px] italic leading-snug text-red-900">
+                    <Quote className="mt-0.5 h-3 w-3 shrink-0" />
+                    <span>&ldquo;{radar.misconception.quote}&rdquo;</span>
+                  </div>
                 </div>
               )}
             </div>

@@ -113,7 +113,7 @@ export function buildRadarPrompt(params: {
     .map((t) => `${t.role === "ai" ? persona.name.toUpperCase() : "READER"} (Turn ${t.turnNumber}): ${t.text}`)
     .join("\n");
 
-  return `You are evaluating a completed active recall voice debate for "Debate the Author".
+  return `You are a friendly, sharp reading coach giving feedback after a short voice debate for "Debate the Author".
 
 Target Language for all string values: ${lang.label}. ${lang.styleHint}
 
@@ -125,11 +125,17 @@ ${params.sourceText.slice(0, 6000)}
 FULL TRANSCRIPT:
 ${transcript}
 
+WRITING RULES (very important):
+- Talk directly to the user as "you" (NEVER say "the reader", "the user", or "the model").
+- Use simple, everyday words anyone can understand on the first read (8th-grade level).
+- Avoid academic or robotic words like "mechanism", "framework", "transaction", "irrelevant", "collapse", or "marginal gains".
+- Keep every sentence short (under 18 words).
+
 Produce ONLY a valid JSON object matching this exact schema (no markdown fences, no extra prose):
 {
   "score": <integer 1 to 10>,
   "personaSurvived": "${persona.name}",
-  "verdict": "<punchy 5-10 word editorial headline summarizing their recall>",
+  "verdict": "<friendly, clear 5-9 word summary of how they did>",
   "dimensions": {
     "recall": <integer 1 to 10>,
     "depth": <integer 1 to 10>,
@@ -137,21 +143,21 @@ Produce ONLY a valid JSON object matching this exact schema (no markdown fences,
     "defense": <integer 1 to 10>
   },
   "nailedIt": {
-    "concept": "<exact concept from the excerpt the reader explained clearly (3-7 words)>",
-    "evidence": "<1 crisp sentence explaining what they got right>"
+    "concept": "<short plain label (3-6 words), or null if they got nothing right>",
+    "evidence": "<1 short plain sentence telling them directly what they explained well, or null>"
   },
   "blindSpot": {
-    "concept": "<exact key idea from the excerpt the reader missed or glossed over (3-7 words)>",
-    "whyItMatters": "<1 crisp sentence capturing that missed idea from the page>",
-    "quote": "<short verbatim 8-20 word quote copied directly from the CHAPTER EXCERPT above proving this blind spot>"
+    "concept": "<short plain label for the key idea they missed (3-6 words)>",
+    "whyItMatters": "<1 short plain sentence explaining that idea simply so it finally clicks>",
+    "quote": "<short verbatim line copied ONLY from the CHAPTER EXCERPT above (NEVER from the questions or transcript), or null if none fits>"
   },
-  "misconception": <null OR { "concept": "<short label>", "correction": "<1 crisp sentence correcting an oversimplification or twist>", "quote": "<optional short verbatim quote from the CHAPTER EXCERPT>" }>,
+  "misconception": <null OR { "concept": "<short plain label of the mix-up>", "correction": "<1 clear, kind sentence stating the actual fact from the book>", "quote": "<optional short phrase from what the user actually said>" }>,
   "takeaways": [
-    "<concise memory anchor 1 (max 14 words)>",
-    "<concise memory anchor 2 (max 14 words)>",
-    "<concise memory anchor 3 (max 14 words)>"
+    "<simple 1-line memory takeaway 1 (max 13 words)>",
+    "<simple 1-line memory takeaway 2 (max 13 words)>",
+    "<simple 1-line memory takeaway 3 (max 13 words)>"
   ]
 }
 
-Be fair, specific to the chapter excerpt, and honest. Copy "quote" verbatim from the excerpt. If the reader made no clear misconception, set "misconception" to null.`;
+If the user made no clear mix-up, set "misconception" to null.`;
 }
