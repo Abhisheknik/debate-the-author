@@ -193,6 +193,11 @@ export async function parseDocumentWithSarvam(
   };
 }
 
+function normalizeAudioContentType(rawType: string): string {
+  const base = rawType.split(";")[0].trim().toLowerCase();
+  return base || "audio/webm";
+}
+
 export async function transcribeWithSaaras(params: {
   audioBuffer: Buffer;
   filename: string;
@@ -208,7 +213,7 @@ export async function transcribeWithSaaras(params: {
     file: {
       data: params.audioBuffer,
       filename: params.filename,
-      contentType: params.contentType,
+      contentType: normalizeAudioContentType(params.contentType),
     },
     model: "saaras:v4",
     mode: "codemix",
@@ -595,7 +600,7 @@ export async function dictateWithSarvam(params: {
     file: {
       data: params.audioBuffer,
       filename: params.filename,
-      contentType: params.contentType,
+      contentType: normalizeAudioContentType(params.contentType),
     },
     ...(dictateLang ? { language_code: dictateLang } : {}),
     mode: "codemix",

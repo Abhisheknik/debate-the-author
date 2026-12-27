@@ -140,8 +140,9 @@ export function MicRecorder({
       };
 
       recorder.onstop = () => {
+        const cleanMime = (recorder.mimeType || "audio/webm").split(";")[0].trim();
         const recordedBlob = new Blob(chunksRef.current, {
-          type: recorder.mimeType || "audio/webm",
+          type: cleanMime || "audio/webm",
         });
         const finalDuration = Math.max(1, secondsRef.current);
         cleanup();

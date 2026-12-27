@@ -3,24 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
   BookOpen,
   Camera,
   Check,
   ChevronRight,
   Cpu,
   FileText,
-  Globe,
   History,
   KeyRound,
   Loader2,
   Mic,
   Play,
   RotateCcw,
+  Search,
   Sparkles,
-  TrendingUp,
   X,
 } from "lucide-react";
+import type { BookSearchResult } from "@/app/api/books/search/route";
 import { ApiKeyModal } from "@/components/ApiKeyModal";
 import { DictateButton } from "@/components/DictateButton";
 import { BookCoverThumb, PersonaAvatar } from "@/components/LiteraryVisuals";
@@ -66,6 +65,11 @@ export default function HomePage() {
   const [pasteMode, setPasteMode] = useState(false);
   const [pastedTitle, setPastedTitle] = useState("");
   const [pastedText, setPastedText] = useState("");
+  const [searchMode, setSearchMode] = useState(false);
+  const [bookQuery, setBookQuery] = useState("");
+  const [bookResults, setBookResults] = useState<BookSearchResult[]>([]);
+  const [isSearchingBooks, setIsSearchingBooks] = useState(false);
+  const [selectedBook, setSelectedBook] = useState<BookSearchResult | null>(null);
   const [language, setLanguage] = useState<SupportedLanguage>("Hinglish");
   const [persona, setPersona] = useState<PersonaId>("author");
   const [showApiFlow, setShowApiFlow] = useState(false);
@@ -166,6 +170,30 @@ export default function HomePage() {
     }
   };
 
+  const handleSearchBooks = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const q = bookQuery.trim();
+    if (q.length < 2) {
+      setError("Enter at least 2 characters to search Open Library.");
+      return;
+    }
+    setError(null);
+    setIsSearchingBooks(true);
+    try {
+      const res = await fetch(`/api/books/search?q=${encodeURIComponent(q)}`);
+      const data = (await res.json()) as { results?: BookSearchResult[]; error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not search books.");
+      setBookResults(data.results ?? []);
+      if ((data.results ?? []).length === 0) {
+        setError("No books found. Try a shorter title or author name.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Book search failed.");
+    } finally {
+      setIsSearchingBooks(false);
+    }
+  };
+
   const handleStartDebate = async () => {
     const currentRemaining = getFreeDebatesRemaining();
     setFreeRemaining(currentRemaining);
@@ -180,6 +208,11 @@ export default function HomePage() {
       return;
     }
 
+    if (searchMode && !selectedBook) {
+      setError("Search and select a book from Open Library first.");
+      return;
+    }
+
     setError(null);
     setIsStarting(true);
 
@@ -189,7 +222,7 @@ export default function HomePage() {
 
     try {
       let response: Response;
-      if (uploadedFile && !pasteMode) {
+      if (uploadedFile && !pasteMode && !searchMode) {
         const formData = new FormData();
         formData.append("file", uploadedFile);
         formData.append("language", language);
@@ -209,6 +242,22 @@ export default function HomePage() {
             author: "Pasted Excerpt",
             chapterLabel: "Custom Notes",
             sourceText: pastedText.trim(),
+            language,
+            persona,
+          }),
+          signal: controller.signal,
+        });
+      } else if (searchMode && selectedBook) {
+        response = await fetch("/api/sessions", {
+          method: "POST",
+          headers: buildSarvamHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            title: selectedBook.title,
+            author: selectedBook.author,
+            chapterLabel: selectedBook.year
+              ? `Open Library · ${selectedBook.year}`
+              : "Open Library",
+            sourceText: selectedBook.excerpt,
             language,
             persona,
           }),
@@ -409,19 +458,18 @@ export default function HomePage() {
       )}
 
       {/* Full-Width Editorial Hero Band */}
-      <section className="animate-soft-fade border-b border-[#E5E7EB] bg-[#FCFBF8] px-5 pt-5 pb-4 lg:px-8 lg:pt-6 lg:pb-5">
-        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+      <section className="animate-soft-fade border-b border-[#E5E7EB] bg-[#FCFBF8] px-5 pt-5 pb-5 lg:px-8 lg:pt-7 lg:pb-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#B45309]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#B45309]" />
-              <span>Sarvam AI · Read More Books</span>
-            </div>
-            <h1 className="mt-2.5 font-serif text-[28px] font-medium leading-[1.1] tracking-tight text-[#18181B] sm:text-[34px] lg:text-[40px]">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#B45309]">
+              Voice Reading Companion
+            </p>
+            <h1 className="mt-2 font-serif text-[28px] font-medium leading-[1.12] tracking-tight text-[#18181B] sm:text-[34px] lg:text-[40px]">
               Don&apos;t just summarize books.{" "}
               <span className="italic text-[#B45309]">Debate the Author.</span>
             </h1>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-[#52525B] lg:text-[14.5px]">
-              Summaries feel smart and fade in 48 hours. Defend what you read out loud in 3 turns, and catch the exact line from the page you missed.
+            <p className="mt-2.5 text-[14px] leading-relaxed text-[#52525B] lg:text-[15px]">
+              Turn any book page, PDF, or chapter note into a 3-turn voice conversation. Explain what you learned out loud in your own language, and get the exact idea you missed.
             </p>
           </div>
 
@@ -438,52 +486,46 @@ export default function HomePage() {
               href="#start-debate"
               className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#18181B] bg-[#18181B] px-4 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A]"
             >
-              <span>Try a 3-min debate</span>
+              <span>Start in 10 seconds</span>
               <span aria-hidden="true">↓</span>
             </a>
           </div>
         </div>
 
-        {/* 3 Value Stat Cards */}
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-3">
-          <div className="paper-card flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-[#B45309]">
-              <TrendingUp className="h-3.5 w-3.5" />
+        {/* One Clear 3-Step Guide */}
+        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-3">
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5">
+            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+              <Camera className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="font-serif text-[15px] font-semibold leading-tight text-[#18181B] tabular-nums">
-                ~50% Better retention
-              </p>
-              <p className="mt-0.5 text-[10px] leading-tight text-[#52525B]">
-                Proven active recall vs reading
+              <p className="text-xs font-semibold text-[#18181B]">1. Add a page</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#52525B]">
+                Snap a book page, upload a PDF, dictate notes, or pick a book below.
               </p>
             </div>
           </div>
 
-          <div className="paper-card flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
-              <Globe className="h-3.5 w-3.5" />
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5">
+            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
+              <Mic className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="font-serif text-[15px] font-semibold leading-tight text-[#18181B] tabular-nums">
-                10 Indian languages
-              </p>
-              <p className="mt-0.5 text-[10px] leading-tight text-[#52525B]">
-                Natural code-mixed audio
+              <p className="text-xs font-semibold text-[#18181B]">2. Explain it out loud</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#52525B]">
+                Answer 3 quick voice questions in English, Hinglish, or your regional language.
               </p>
             </div>
           </div>
 
-          <div className="paper-card flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-[#18181B]">
-              <Cpu className="h-3.5 w-3.5" />
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5">
+            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-[#B45309]">
+              <Sparkles className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="font-serif text-[15px] font-semibold leading-tight text-[#18181B] tabular-nums">
-                7 Sarvam AI APIs
-              </p>
-              <p className="mt-0.5 text-[10px] leading-tight text-[#52525B]">
-                Full multimodal pipeline
+              <p className="text-xs font-semibold text-[#18181B]">3. See what you missed</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#52525B]">
+                Get a simple scorecard with the exact quote you skipped and a short audio recap.
               </p>
             </div>
           </div>
@@ -493,48 +535,10 @@ export default function HomePage() {
       {/* Live Workspace Directly Below */}
       <main
         id="start-debate"
-        className="flex flex-1 scroll-mt-4 flex-col gap-4 overflow-x-hidden px-4 pt-4 pb-5 sm:px-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-8 lg:pt-5 lg:pb-6"
+        className="flex flex-1 scroll-mt-4 flex-col gap-4 overflow-x-hidden px-4 pt-4 pb-5 sm:px-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-8 lg:pt-6 lg:pb-6"
       >
-        {/* Left Column on Desktop: 3-Step Strip + Chapter Source + Why This Exists */}
+        {/* Left Column on Desktop: Chapter Source + Why This Exists */}
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
-          {/* 3-Step Horizontal Flow */}
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <div className="paper-card flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-2 py-2 sm:gap-2 sm:px-2.5">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F4F1EA] text-[#18181B]">
-                <Camera className="h-3.5 w-3.5" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-[10.5px] font-semibold leading-tight text-[#18181B] sm:text-[11px]">
-                  1. Snap
-                </p>
-                <p className="truncate text-[9px] text-[#52525B] sm:text-[9.5px]">Page / PDF</p>
-              </div>
-            </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-[#A1A1AA] sm:block" aria-hidden="true" />
-            <div className="paper-card flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-2 py-2 sm:gap-2 sm:px-2.5">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F4F1EA] text-[#18181B]">
-                <Mic className="h-3.5 w-3.5" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-[10.5px] font-semibold leading-tight text-[#18181B] sm:text-[11px]">
-                  2. Speak
-                </p>
-                <p className="truncate text-[9px] text-[#52525B] sm:text-[9.5px]">3 turns</p>
-              </div>
-            </div>
-            <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-[#A1A1AA] sm:block" aria-hidden="true" />
-            <div className="paper-card flex min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-2 py-2 sm:gap-2 sm:px-2.5">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-50 text-[#B45309]">
-                <Sparkles className="h-3.5 w-3.5" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-[10.5px] font-semibold leading-tight text-[#18181B] sm:text-[11px]">
-                  3. Radar
-                </p>
-                <p className="truncate text-[9px] text-[#52525B] sm:text-[9.5px]">Blind spots</p>
-              </div>
-            </div>
-          </div>
 
         {/* Source Picker: Camera / PDF or Sample Chapters */}
         <section className="flex flex-col gap-2.5">
@@ -542,11 +546,28 @@ export default function HomePage() {
             <label className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
               1. Chapter Source
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchMode((v) => !v);
+                  setPasteMode(false);
+                  setError(null);
+                }}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                  searchMode
+                    ? "border-[#18181B] bg-[#18181B] text-[#FAF9F6]"
+                    : "border-[#E7E3DA] bg-white text-[#52525B] hover:border-[#CFC9BC]"
+                }`}
+              >
+                <Search className="h-2.5 w-2.5" />
+                <span>{searchMode ? "Back to Snap" : "Search book"}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setPasteMode((v) => !v);
+                  setSearchMode(false);
                   setError(null);
                 }}
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
@@ -557,7 +578,7 @@ export default function HomePage() {
               >
                 {pasteMode ? "Back to Snap" : "Paste notes"}
               </button>
-              {uploadedFile && !pasteMode && (
+              {uploadedFile && !pasteMode && !searchMode && (
                 <button
                   type="button"
                   onClick={clearUploadedFile}
@@ -570,7 +591,88 @@ export default function HomePage() {
             </div>
           </div>
 
-          {pasteMode ? (
+          {searchMode ? (
+            <div className="paper-card flex flex-col gap-3 rounded-xl border border-[#18181B]/25 bg-white p-3.5">
+              <form onSubmit={(e) => void handleSearchBooks(e)} className="flex gap-2">
+                <input
+                  type="text"
+                  value={bookQuery}
+                  onChange={(e) => setBookQuery(e.target.value)}
+                  placeholder="Search any book (e.g. Deep Work, Sapiens)…"
+                  className="min-h-[40px] flex-1 rounded-lg border border-[#E7E3DA] bg-[#FAF9F6] px-3 text-xs text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#18181B] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isSearchingBooks}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-[#18181B] px-3.5 text-xs font-medium text-[#FAF9F6] hover:bg-[#27272A] disabled:opacity-60"
+                >
+                  {isSearchingBooks ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Search className="h-3.5 w-3.5" />
+                  )}
+                  <span>Find</span>
+                </button>
+              </form>
+
+              {bookResults.length > 0 && (
+                <div className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-0.5">
+                  {bookResults.map((book) => {
+                    const active = selectedBook?.key === book.key;
+                    return (
+                      <button
+                        key={book.key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBook(book);
+                          setError(null);
+                        }}
+                        className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-all ${
+                          active
+                            ? "border-[#B45309]/60 bg-amber-50/60 ring-1 ring-[#B45309]/40"
+                            : "border-[#E5E7EB] bg-[#FAF9F6]/60 hover:border-[#CFC9BC] hover:bg-white"
+                        }`}
+                      >
+                        <div className="relative flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[5px] border border-[#E5E7EB] bg-[#F4F1EA]">
+                          {book.coverUrl ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={book.coverUrl}
+                              alt={`${book.title} cover`}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <BookOpen className="h-4 w-4 text-[#71717A]" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate font-serif text-sm font-medium text-[#18181B]">
+                              {book.title}
+                            </p>
+                            {active && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#B45309] px-2 py-0.5 text-[9.5px] font-semibold text-white">
+                                <Check className="h-2.5 w-2.5" />
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-[10.5px] text-[#52525B]">
+                            {book.author}
+                            {book.year ? ` · ${book.year}` : ""}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <p className="text-[10px] text-[#71717A]">
+                Powered by Open Library (free, legal book catalog). Pick any book to debate its core ideas.
+              </p>
+            </div>
+          ) : pasteMode ? (
             <div className="paper-card flex flex-col gap-2.5 rounded-xl border border-[#18181B]/25 bg-white p-3.5">
               <input
                 type="text"

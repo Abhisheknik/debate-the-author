@@ -77,7 +77,8 @@ export function DictateButton({ language, onText, onError }: DictateButtonProps)
       };
 
       recorder.onstop = async () => {
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const cleanMime = (recorder.mimeType || "audio/webm").split(";")[0].trim();
+        const blob = new Blob(chunksRef.current, { type: cleanMime || "audio/webm" });
         cleanup();
         if (blob.size === 0) return;
 
