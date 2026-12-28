@@ -176,7 +176,7 @@ function RadarPageContent() {
       )}
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full flex-1 flex-col gap-5 px-5 pt-5 pb-6 md:max-w-xl lg:max-w-2xl lg:pt-8">
+      <main className="mx-auto flex w-full flex-1 flex-col gap-5 px-5 pt-5 pb-6 md:max-w-2xl lg:max-w-5xl lg:px-8 lg:pt-6">
         {rematchError && (
           <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
             {rematchError}
@@ -195,15 +195,15 @@ function RadarPageContent() {
       </main>
 
       {/* Footer CTA */}
-      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3 pb-5 backdrop-blur-sm lg:px-8 lg:py-4">
-        <div className="mx-auto w-full md:max-w-xl lg:max-w-2xl">
+      <footer className="sticky bottom-0 border-t border-[#E5E7EB] bg-[#FAF9F6]/95 px-5 pt-3 pb-4 backdrop-blur-sm lg:px-8 lg:py-3.5">
+        <div className="mx-auto w-full md:max-w-2xl lg:max-w-5xl">
         <button
           type="button"
           onClick={() => {
             sessionStorage.removeItem(SESSION_STORAGE_KEY);
             router.push("/");
           }}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-[#18181B] bg-white px-5 text-sm font-medium text-[#18181B] transition-colors hover:bg-[#18181B] hover:text-[#FAF9F6]"
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-[#18181B] bg-white px-5 text-sm font-medium text-[#18181B] transition-colors hover:bg-[#18181B] hover:text-[#FAF9F6]"
         >
           <RotateCcw className="h-4 w-4" />
           <span>{ui.debateAnother}</span>

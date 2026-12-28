@@ -35,7 +35,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#FAF9F6",
+  themeColor: "#F5F0E6",
 };
 
 export default function RootLayout({
@@ -52,8 +52,8 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen text-[#18181B] antialiased">
-        <div className="paper-shell mx-auto flex min-h-screen w-full max-w-md flex-col bg-[#FAF9F6] border-x border-[#E7E3DA] md:max-w-3xl lg:my-7 lg:min-h-[calc(100vh-3.5rem)] lg:max-w-5xl lg:rounded-3xl lg:border lg:border-[#E2DDD2] lg:overflow-hidden">
+      <body className="min-h-screen text-[#1C1917] antialiased">
+        <div className="paper-shell mx-auto flex min-h-screen w-full max-w-md flex-col bg-[#F5F0E6] border-x border-[#D8CFC0] md:max-w-3xl lg:my-7 lg:min-h-[calc(100vh-3.5rem)] lg:max-w-5xl lg:rounded-3xl lg:border lg:border-[#D2C8B7] lg:overflow-hidden">
           {children}
         </div>
       </body>

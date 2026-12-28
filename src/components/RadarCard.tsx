@@ -12,7 +12,6 @@ import {
   Loader2,
   Pause,
   Play,
-  Quote,
   Share2,
   ShieldCheck,
   Swords,
@@ -466,218 +465,269 @@ export function RadarCard({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <article className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
-        {/* Receipt header */}
-        <div className="border-b border-dashed border-[#E5E7EB] bg-[#FCFBF9] px-5 pt-5 pb-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#52525B]">
-                Blind-Spot Radar · {language}
-              </p>
-              <h2 className="mt-1 font-serif text-xl font-medium leading-tight text-[#18181B]">
-                {bookTitle}
-              </h2>
-              <p className="mt-0.5 text-xs text-[#52525B]">
-                {author} · {chapterLabel}
-              </p>
-            </div>
-
-            <div className="shrink-0 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-center">
-              <p className="font-serif text-2xl font-semibold leading-none text-[#18181B] tabular-nums">
-                {radar.score}
-                <span className="text-sm font-normal text-[#71717A]">/10</span>
-              </p>
-              <p className="mt-1 text-[9px] font-medium uppercase tracking-wider text-[#52525B]">
-                Recall
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between border-t border-[#E5E7EB]/80 pt-2.5 text-[11px] text-[#52525B]">
-            <span>Persona survived</span>
-            <span className="font-medium text-[#18181B]">{radar.personaSurvived}</span>
-          </div>
-        </div>
-
-        {/* Verdict */}
-        <div className="px-5 pt-4 pb-3">
-          <p className="font-serif text-lg italic leading-snug text-[#18181B]">
-            &ldquo;{radar.verdict}&rdquo;
-          </p>
-
-          {/* 15s Audio Debrief via Sarvam's latest TTS model */}
-          <div className="mt-3">
-            {debriefAudioSrc && (
-              <audio
-                ref={debriefAudioRef}
-                src={debriefAudioSrc}
-                preload="auto"
-                onPlay={() => setDebriefPlaying(true)}
-                onPause={() => setDebriefPlaying(false)}
-                onEnded={() => setDebriefPlaying(false)}
-              />
-            )}
-            <button
-              type="button"
-              onClick={() => void handleDebriefPlay()}
-              disabled={debriefLoading}
-              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#E7E3DA] bg-[#FAF9F6] px-3.5 text-xs font-medium text-[#18181B] transition-colors hover:border-[#18181B] hover:bg-white disabled:opacity-60"
-            >
-              {debriefLoading ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Generating 15s debrief…</span>
-                </>
-              ) : debriefPlaying ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" />
-                  <span>Pause Blind-Spot Debrief</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="h-3.5 w-3.5 text-amber-700" />
-                  <Play className="h-3 w-3 fill-current" />
-                  <span>Listen to 15s Blind-Spot Debrief</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Mastery Dimensions */}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-5 pb-4">
-          {dimensionRows.map((d) => (
-            <div key={d.label} className="flex flex-col gap-1">
-              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
-                <span>{d.label}</span>
-                <span className="tabular-nums text-[#18181B]">{d.value}/10</span>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+      {/* LEFT COLUMN: Score Summary + Audio Debrief + Actions */}
+      <div className="flex flex-col gap-3.5 lg:col-span-5">
+        <article className="overflow-hidden rounded-2xl border border-[#DDD5C6] bg-[#FFFDF8] shadow-sm">
+          {/* Receipt header */}
+          <div className="border-b border-dashed border-[#D6CEC0] bg-[#F3EDE0] px-5 pt-5 pb-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#52525B]">
+                  Blind-Spot Radar · {language}
+                </p>
+                <h2 className="mt-1 font-serif text-xl font-medium leading-tight text-[#18181B]">
+                  {bookTitle}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#52525B]">
+                  {author} · {chapterLabel}
+                </p>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
-                <div
-                  className="h-full rounded-full bg-[#18181B] transition-all"
-                  style={{ width: `${Math.max(8, d.value * 10)}%` }}
+
+              <div className="shrink-0 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-center">
+                <p className="font-serif text-2xl font-semibold leading-none text-[#18181B] tabular-nums">
+                  {radar.score}
+                  <span className="text-sm font-normal text-[#71717A]">/10</span>
+                </p>
+                <p className="mt-1 text-[9px] font-medium uppercase tracking-wider text-[#52525B]">
+                  Recall
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between border-t border-[#E5E7EB]/80 pt-2.5 text-[11px] text-[#52525B]">
+              <span>Persona survived</span>
+              <span className="font-medium text-[#18181B]">{radar.personaSurvived}</span>
+            </div>
+          </div>
+
+          {/* Verdict & Audio Debrief */}
+          <div className="px-5 pt-4 pb-3">
+            <p className="font-serif text-lg italic leading-snug text-[#18181B]">
+              &ldquo;{radar.verdict}&rdquo;
+            </p>
+
+            {/* 15s Audio Debrief via Sarvam's latest TTS model */}
+            <div className="mt-3">
+              {debriefAudioSrc && (
+                <audio
+                  ref={debriefAudioRef}
+                  src={debriefAudioSrc}
+                  preload="auto"
+                  onPlay={() => setDebriefPlaying(true)}
+                  onPause={() => setDebriefPlaying(false)}
+                  onEnded={() => setDebriefPlaying(false)}
                 />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Sarvam Prism Calibrated Probability Strip */}
-        {radar.prism && (
-          <div className="mx-5 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2 text-[10px] text-[#52525B]">
-            <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[#18181B]">
-              <ShieldCheck className="h-3 w-3 text-emerald-700" />
-              <span>Sarvam Prism</span>
-            </span>
-            <div className="flex items-center gap-2.5 tabular-nums">
-              <span>
-                Thesis: <strong className="text-[#18181B]">{radar.prism.understoodPct}%</strong>
-              </span>
-              <span>
-                Error risk: <strong className="text-[#18181B]">{radar.prism.misconceptionPct}%</strong>
-              </span>
-              <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium capitalize text-[#18181B]">
-                {radar.prism.depthLabel}
-              </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleDebriefPlay()}
+                disabled={debriefLoading}
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#E7E3DA] bg-[#FAF9F6] px-3.5 text-xs font-medium text-[#18181B] transition-colors hover:border-[#18181B] hover:bg-white disabled:opacity-60"
+              >
+                {debriefLoading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Generating 15s debrief…</span>
+                  </>
+                ) : debriefPlaying ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" />
+                    <span>Pause Blind-Spot Debrief</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5 text-amber-700" />
+                    <Play className="h-3 w-3 fill-current" />
+                    <span>Listen to 15s Blind-Spot Debrief</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
+
+          {/* Mastery Dimensions */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-5 pb-4">
+            {dimensionRows.map((d) => (
+              <div key={d.label} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+                  <span>{d.label}</span>
+                  <span className="tabular-nums text-[#18181B]">{d.value}/10</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+                  <div
+                    className="h-full rounded-full bg-[#18181B] transition-all"
+                    style={{ width: `${Math.max(8, d.value * 10)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Sarvam Prism Calibrated Probability Strip */}
+          {radar.prism && (
+            <div className="mx-5 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E7E3DA] bg-[#FCFBF8] px-3 py-2 text-[10px] text-[#52525B]">
+              <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[#18181B]">
+                <ShieldCheck className="h-3 w-3 text-emerald-700" />
+                <span>Sarvam Prism</span>
+              </span>
+              <div className="flex items-center gap-2.5 tabular-nums">
+                <span>
+                  Thesis: <strong className="text-[#18181B]">{radar.prism.understoodPct}%</strong>
+                </span>
+                <span>
+                  Error risk: <strong className="text-[#18181B]">{radar.prism.misconceptionPct}%</strong>
+                </span>
+                <span className="rounded-full border border-[#E7E3DA] bg-white px-2 py-0.5 font-medium capitalize text-[#18181B]">
+                  {radar.prism.depthLabel}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Receipt footer */}
+          <div className="flex items-center justify-between border-t border-[#E6DFD2] bg-[#F8F4EC] px-5 py-2.5 text-[10px] text-[#78716C]">
+            <span>Debate the Author</span>
+            <span>Powered by Sarvam AI</span>
+          </div>
+        </article>
+
+        {/* Rematch Blind Spot CTA */}
+        {onRematch && (
+          <button
+            type="button"
+            onClick={onRematch}
+            disabled={isRematching}
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-medium text-amber-950 transition-colors hover:bg-amber-100 active:scale-[0.985] disabled:opacity-60"
+          >
+            <Swords className="h-4 w-4" />
+            <span>{isRematching ? "Starting rematch…" : "Rematch Blind Spot (2 turns)"}</span>
+          </button>
         )}
 
-        {/* Diagnostic breakdown */}
-        <div className="flex flex-col gap-2.5 px-5 pb-4">
-          {/* What you got right */}
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{ui.gotRight}</span>
-            </div>
-            <p className="mt-1 text-sm font-semibold text-emerald-950">
-              {radar.nailedIt.concept}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-emerald-900/85">
-              {radar.nailedIt.evidence}
-            </p>
-          </div>
+        {/* Actions */}
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98]"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copied ? "Copied" : "Copy"}</span>
+          </button>
 
-          {/* What you missed */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-800">
-              <AlertTriangle className="h-3.5 w-3.5" />
+          <button
+            type="button"
+            onClick={handleSavePng}
+            disabled={savingPng}
+            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98] disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{savingPng ? "Saving…" : "PNG"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A] active:scale-[0.98]"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span>Share</span>
+          </button>
+        </div>
+      </div>
+
+      {/* RIGHT COLUMN: Calm, Easy-to-Scan Diagnostic Feedback + Takeaways */}
+      <div className="flex flex-col gap-3 lg:col-span-7">
+        {/* What you got right */}
+        <div className="rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 bg-emerald-50/45 p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
+              <CheckCircle2 className="h-3 w-3" />
+              <span>{ui.gotRight}</span>
+            </span>
+          </div>
+          <p className="mt-2.5 text-[15px] font-semibold leading-snug text-[#1C1917]">
+            {radar.nailedIt.concept}
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#44403C]">
+            {radar.nailedIt.evidence}
+          </p>
+        </div>
+
+        {/* What you missed */}
+        <div className="rounded-2xl border border-amber-200/85 border-l-4 border-l-amber-600 bg-amber-50/50 p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-900">
+              <AlertTriangle className="h-3 w-3" />
               <span>{ui.missed}</span>
-            </div>
-            <p className="mt-1 text-sm font-semibold text-amber-950">
-              {radar.blindSpot.concept}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-amber-900/85">
-              {radar.blindSpot.whyItMatters}
-            </p>
-            {radar.blindSpot.quote && (
-              <div className="mt-2.5 flex flex-col gap-1.5 border-t border-amber-200/80 pt-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800/80">
-                  {ui.fromBook}
-                </p>
-                <div className="book-margin-quote flex items-start gap-1.5 text-[11px] italic leading-snug text-amber-900">
-                  <Quote className="mt-0.5 h-3 w-3 shrink-0" />
-                  <span>&ldquo;{translatedQuote ?? radar.blindSpot.quote}&rdquo;</span>
-                </div>
-                {!translatedQuote && (
-                  <button
-                    type="button"
-                    onClick={() => void handleTranslateQuote()}
-                    disabled={translatingQuote}
-                    className="inline-flex items-center gap-1 self-start rounded-full border border-amber-300 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-amber-950 transition-colors hover:bg-white disabled:opacity-60"
-                  >
-                    <Languages className="h-3 w-3" />
-                    <span>
-                      {translatingQuote
-                        ? "Translating…"
-                        : `Translate to ${language === "English" ? "Hindi" : language}`}
-                    </span>
-                  </button>
-                )}
-              </div>
+            </span>
+            {radar.blindSpot.quote && !translatedQuote && (
+              <button
+                type="button"
+                onClick={() => void handleTranslateQuote()}
+                disabled={translatingQuote}
+                className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 bg-[#FFFDF8] px-2.5 py-0.5 text-[10px] font-medium text-amber-950 transition-colors hover:border-amber-600 disabled:opacity-60"
+              >
+                <Languages className="h-3 w-3" />
+                <span>
+                  {translatingQuote
+                    ? "Translating…"
+                    : `Translate to ${language === "English" ? "Hindi" : language}`}
+                </span>
+              </button>
             )}
           </div>
-
-          {/* One thing to fix (optional) */}
-          {radar.misconception && (
-            <div className="rounded-xl border border-red-200 bg-red-50/75 p-3.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-red-800">
-                <XCircle className="h-3.5 w-3.5" />
-                <span>{ui.oneFix}</span>
-              </div>
-              <p className="mt-1 text-sm font-semibold text-red-950">
-                {radar.misconception.concept}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-red-900/85">
-                {radar.misconception.correction}
-              </p>
-              {radar.misconception.quote && (
-                <div className="mt-2.5 flex flex-col gap-1 border-t border-red-200/80 pt-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-red-800/80">
-                    {ui.whatYouSaid}
-                  </p>
-                  <div className="flex items-start gap-1.5 text-[11px] italic leading-snug text-red-900">
-                    <Quote className="mt-0.5 h-3 w-3 shrink-0" />
-                    <span>&ldquo;{radar.misconception.quote}&rdquo;</span>
-                  </div>
-                </div>
-              )}
+          <p className="mt-2.5 text-[15px] font-semibold leading-snug text-[#1C1917]">
+            {radar.blindSpot.concept}
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#44403C]">
+            {radar.blindSpot.whyItMatters}
+          </p>
+          {radar.blindSpot.quote && (
+            <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#F5F0E6]/90 px-3 py-2 text-[12px] italic leading-snug text-[#44403C]">
+              <span className="mt-0.5 shrink-0 rounded bg-amber-200/80 px-1.5 py-0.5 text-[9px] font-semibold not-italic uppercase tracking-wider text-amber-950">
+                Book
+              </span>
+              <span>&ldquo;{translatedQuote ?? radar.blindSpot.quote}&rdquo;</span>
             </div>
           )}
         </div>
 
+        {/* One thing to fix (optional) */}
+        {radar.misconception && (
+          <div className="rounded-2xl border border-red-200/80 border-l-4 border-l-red-500 bg-red-50/40 p-4 shadow-sm">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-red-800">
+              <XCircle className="h-3 w-3" />
+              <span>{ui.oneFix}</span>
+            </span>
+            <p className="mt-2.5 text-[15px] font-semibold leading-snug text-[#1C1917]">
+              {radar.misconception.concept}
+            </p>
+            <p className="mt-1 text-[13px] leading-relaxed text-[#44403C]">
+              {radar.misconception.correction}
+            </p>
+            {radar.misconception.quote && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#F5F0E6]/90 px-3 py-2 text-[12px] italic leading-snug text-[#44403C]">
+                <span className="mt-0.5 shrink-0 rounded bg-red-200/80 px-1.5 py-0.5 text-[9px] font-semibold not-italic uppercase tracking-wider text-red-950">
+                  You
+                </span>
+                <span>&ldquo;{radar.misconception.quote}&rdquo;</span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 3-Point Takeaway Memory Card */}
-        <div className="border-t border-dashed border-[#E5E7EB] bg-[#FAF9F6] px-5 py-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52525B]">
+        <div className="rounded-2xl border border-[#DDD5C6] bg-[#F3EDE0]/85 px-4 py-4 shadow-sm">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#57534E]">
             <BookmarkCheck className="h-3.5 w-3.5" />
             <span>{ui.takeawaysTitle}</span>
           </div>
-          <ol className="mt-3 flex flex-col gap-2.5">
+          <ol className="mt-3 flex flex-col gap-2">
             {radar.takeaways.map((point, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 text-sm leading-snug text-[#18181B]">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#D4D4D8] bg-white text-[10px] font-semibold text-[#52525B]">
+              <li key={idx} className="flex items-start gap-2.5 text-[13px] leading-snug text-[#1C1917]">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#C8BFA9] bg-[#FFFDF8] text-[10px] font-semibold text-[#57534E]">
                   {idx + 1}
                 </span>
                 <span>{point}</span>
@@ -685,56 +735,6 @@ export function RadarCard({
             ))}
           </ol>
         </div>
-
-        {/* Receipt footer */}
-        <div className="flex items-center justify-between border-t border-[#E5E7EB] bg-white px-5 py-2.5 text-[10px] text-[#71717A]">
-          <span>Debate the Author</span>
-          <span>Powered by Sarvam AI</span>
-        </div>
-      </article>
-
-      {/* Rematch Blind Spot CTA */}
-      {onRematch && (
-        <button
-          type="button"
-          onClick={onRematch}
-          disabled={isRematching}
-          className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-medium text-amber-950 transition-colors hover:bg-amber-100 active:scale-[0.985] disabled:opacity-60"
-        >
-          <Swords className="h-4 w-4" />
-          <span>{isRematching ? "Starting rematch…" : "Rematch Blind Spot (2 turns)"}</span>
-        </button>
-      )}
-
-      {/* Actions */}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98]"
-        >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
-          <span>{copied ? "Copied" : "Copy"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleSavePng}
-          disabled={savingPng}
-          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98] disabled:opacity-60"
-        >
-          <Download className="h-3.5 w-3.5" />
-          <span>{savingPng ? "Saving…" : "PNG"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleShare}
-          className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 text-xs font-medium text-[#FAF9F6] transition-colors hover:bg-[#27272A] active:scale-[0.98]"
-        >
-          <Share2 className="h-3.5 w-3.5" />
-          <span>Share</span>
-        </button>
       </div>
     </div>
   );
