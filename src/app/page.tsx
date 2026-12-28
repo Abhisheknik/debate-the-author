@@ -1168,31 +1168,31 @@ export default function HomePage() {
 
       {demoModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-label="Live demo video"
           onClick={() => setDemoModalOpen(false)}
         >
           <div
-            className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#E7E3DA] bg-[#FAF9F6] shadow-2xl"
+            className="flex w-full max-w-[400px] flex-col overflow-hidden rounded-2xl border border-[#DDD5C6] bg-[#FFFDF8] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#E7E3DA] px-4 py-3">
-              <div>
-                <p className="font-serif text-base font-medium text-[#18181B]">
-                  Debate the Author — Live Demo
+            <div className="flex items-center justify-between gap-2 border-b border-[#DDD5C6] px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate font-serif text-base font-medium text-[#1C1917]">
+                  Live Demo
                 </p>
-                <p className="text-[11px] text-[#52525B]">
-                  Full flow across 6 Sarvam AI products
+                <p className="truncate text-[11px] text-[#57534E]">
+                  Full flow across 7 Sarvam AI products
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <a
                   href="https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view"
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border border-[#E7E3DA] bg-white px-2.5 py-1 text-[11px] font-medium text-[#18181B] hover:border-[#18181B]"
+                  className="rounded-full border border-[#DDD5C6] bg-[#F5F0E6] px-2.5 py-1 text-[11px] font-medium text-[#1C1917] transition-colors hover:border-[#1C1917]"
                 >
                   Open in Drive
                 </a>
@@ -1200,18 +1200,18 @@ export default function HomePage() {
                   type="button"
                   onClick={() => setDemoModalOpen(false)}
                   aria-label="Close demo video"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E7E3DA] bg-white text-[#52525B] hover:text-[#18181B]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#DDD5C6] bg-[#F5F0E6] text-[#57534E] transition-colors hover:text-[#1C1917]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
-            <div className="aspect-video w-full bg-[#18181B]">
+            <div className="relative aspect-[9/16] max-h-[75vh] w-full bg-black">
               <iframe
                 src="https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/preview"
                 title="Debate the Author Live Demo"
                 allow="autoplay; fullscreen"
-                className="h-full w-full"
+                className="h-full w-full border-0"
               />
             </div>
           </div>
