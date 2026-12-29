@@ -464,6 +464,19 @@ export function RadarCard({
     await handleCopy();
   };
 
+  const handlePostToX = () => {
+    const post = [
+      `Just debated "${bookTitle}" out loud in ${language} and scored ${radar.score}/10 on Debate the Author.`,
+      ``,
+      `My blind spot: ${radar.blindSpot.concept}`,
+      ``,
+      `Try it: https://debate-the-author.vercel.app/`,
+      `@SarvamForDevs #SarvamYearEndHackathon`,
+    ].join("\n");
+    const url = `https://x.com/intent/tweet?text=${encodeURIComponent(post)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
       {/* LEFT COLUMN: Score Summary + Audio Debrief + Actions */}
@@ -606,11 +619,11 @@ export function RadarCard({
         )}
 
         {/* Actions */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button
             type="button"
             onClick={handleCopy}
-            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98]"
+            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD5C6] bg-[#FFFDF8] px-3 text-xs font-medium text-[#1C1917] transition-colors hover:bg-[#F3EDE0] active:scale-[0.98]"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? "Copied" : "Copy"}</span>
@@ -620,10 +633,19 @@ export function RadarCard({
             type="button"
             onClick={handleSavePng}
             disabled={savingPng}
-            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F4F4F5] active:scale-[0.98] disabled:opacity-60"
+            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD5C6] bg-[#FFFDF8] px-3 text-xs font-medium text-[#1C1917] transition-colors hover:bg-[#F3EDE0] active:scale-[0.98] disabled:opacity-60"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{savingPng ? "Saving…" : "PNG"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePostToX}
+            className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD5C6] bg-[#FFFDF8] px-3 text-xs font-medium text-[#1C1917] transition-colors hover:border-[#1C1917] hover:bg-[#F3EDE0] active:scale-[0.98]"
+          >
+            <span className="text-[13px] font-bold leading-none">𝕏</span>
+            <span>Post</span>
           </button>
 
           <button

@@ -16,6 +16,7 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://debate-the-author.vercel.app"),
   title: "Debate the Author — Active Recall Voice Debate",
   description:
     "Snap a book page and defend what you learned in a crisp 3-turn voice debate powered by Sarvam AI.",

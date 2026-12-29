@@ -21,18 +21,20 @@ Cognitive psychology shows the opposite works far better: **active recall (retri
 
 1. **Choose a Chapter Source (`/`)**
    - **Snap or upload** a photo of a physical book page or PDF (*Document AI* extracts the text)
-   - **Paste notes** (Kindle highlights, Notion notes, or web articles — skips OCR and starts in ~2 seconds)
+   - **Search any book** via the legal **Open Library** integration
+   - **Paste or dictate notes** (Kindle highlights, Notion notes, or voice notes cleaned with **Sarvam Dictate**)
    - **Pick a built-in sample** (*Atomic Habits Ch. 1*, *The Psychology of Money Ch. 1*, or *Wings of Fire Ch. 1*)
-   - Choose any of **10 Indian languages** and a sparring persona: **The Author**, **The Skeptic**, or **10-Year-Old** (Feynman clarity mode).
+   - Choose any of **12 languages** (10 official Indian languages + English & Hinglish) — tapping a language switches the full bilingual UI and plays a **native spoken greeting** — plus a sparring persona: **The Author**, **The Skeptic**, or **10-Year-Old** (Feynman clarity mode).
 2. **Defend It Out Loud (`/debate`)**
    - The persona opens with 1 sharp question spoken via **Sarvam's latest TTS model**.
    - Tap to speak (live mic waveform!) or click **"Try sample voice answer"** for silent testing.
    - **Saaras (`codemix`)** transcribes your natural mixed-language speech and displays it right on screen.
    - **Sarvam 105B** critiques your answer immediately while the follow-up voice loads in parallel — strictly capped at **3 turns**.
 3. **Review Your Blind-Spot Radar (`/radar`)**
+   - Clean side-by-side desktop layout (single-column on mobile) in both warm **Parchment Light** and **Midnight Reading Dark** modes.
    - Get a recall score (`/10`), **4-dimension mastery bars** (*Recall · Depth · Clarity · Defense*), and **Sarvam Prism** calibrated probabilities (*Thesis % · Error risk % · depth*).
-   - See **Nailed It** (green), **Blind Spot** (amber) with the **verbatim quote from the page**, optional **Misconception** (red), and **3-Point Takeaways**.
-   - Tap **`Translate quote`** (**Sarvam Translate**), **`Listen to 15s Blind-Spot Debrief`** (**Sarvam's latest TTS model**), **`PNG`** to export a shareable card, or **`Rematch Blind Spot`** for a focused 2-turn rematch.
+   - See **What You Got Right** (emerald), **What You Missed** (amber) with the **verbatim `BOOK` quote**, optional **One Thing to Fix** (red) with your **`YOU` quote**, and **3-Point Takeaways**.
+   - Tap **`Translate`** (**Sarvam Translate**), **`Listen to 15s Blind-Spot Debrief`** (**Sarvam's latest TTS model**), **`PNG`** export, **1-tap `𝕏 Post`**, or **`Rematch Blind Spot`** for a focused 2-turn rematch.
 
 Every completed debate saves locally to **Your Bookshelf** with **`Due`** (3+ days) and **`Review`** (`< 7/10`) badges for spaced repetition.
 
@@ -67,7 +69,7 @@ npm install
 ```
 
 ### 2. Add your Sarvam AI API key
-Get a key from the [Sarvam Dashboard](https://dashboard.sarvam.ai). **One key works across all 6 products.**
+Get a key from the [Sarvam Dashboard](https://dashboard.sarvam.ai). **One key works across all 7 products.**
 
 ```bash
 cp .env.example .env.local
