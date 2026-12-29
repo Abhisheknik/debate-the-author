@@ -4,7 +4,7 @@
 >
 > Built for the **Sarvam AI Year-End Hackathon — Read More Books Track**.
 >
-> **[Try Live Demo](https://debate-the-author.vercel.app/)** · **[Watch 2-Min Demo](https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view)**
+> **[Try Live Demo](https://debate-the-author.vercel.app/)** · **[Watch 2-Min Demo](https://drive.google.com/file/d/1tTivVHlbdVP5_rlRbQSUz2qkr1dGbD46/view?usp=sharing)**
 
 ---
 

@@ -1189,7 +1189,7 @@ export default function HomePage() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <a
-                  href="https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/view"
+                  href="https://drive.google.com/file/d/1tTivVHlbdVP5_rlRbQSUz2qkr1dGbD46/view?usp=sharing"
                   target="_blank"
                   rel="noreferrer"
                   className="rounded-full border border-[#DDD5C6] bg-[#F5F0E6] px-2.5 py-1 text-[11px] font-medium text-[#1C1917] transition-colors hover:border-[#1C1917]"
@@ -1208,7 +1208,7 @@ export default function HomePage() {
             </div>
             <div className="relative aspect-[9/16] max-h-[75vh] w-full bg-black">
               <iframe
-                src="https://drive.google.com/file/d/1elGa_pZDmhl0nIIKO3lF_BgYkHO9ctO9/preview"
+                src="https://drive.google.com/file/d/1tTivVHlbdVP5_rlRbQSUz2qkr1dGbD46/preview"
                 title="Debate the Author Live Demo"
                 allow="autoplay; fullscreen"
                 className="h-full w-full border-0"
